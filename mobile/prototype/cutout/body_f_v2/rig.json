@@ -1,0 +1,490 @@
+{
+ "base_dir": "res://prototype/cutout/body_f_v2/parts",
+ "scale": 0.235,
+ "parts": {
+  "weapon": {
+   "pivot": [
+    91,
+    68
+   ],
+   "tip": [
+    448,
+    12
+   ],
+   "scale": 1.2,
+   "src": "res://prototype/cutout/piying/parts/weapon.png"
+  },
+  "head": {
+   "pivot": [
+    172.13,
+    230.98
+   ],
+   "behind": true,
+   "file": "head"
+  },
+  "torso": {
+   "pivot": [
+    105.84,
+    423.51
+   ],
+   "neck": [
+    112.14,
+    22.33
+   ],
+   "shoulder": [
+    37.8,
+    69.97
+   ],
+   "far_shoulder": [
+    191.52,
+    66.99
+   ],
+   "hip": [
+    32.76,
+    422.77
+   ],
+   "far_hip": [
+    178.92,
+    424.26
+   ],
+   "file": "torso"
+  },
+  "upper_arm": {
+   "pivot": [
+    35.65,
+    24.01
+   ],
+   "end": [
+    35.65,
+    255.94
+   ],
+   "file": "upper_arm_right"
+  },
+  "far_upper_arm": {
+   "pivot": [
+    36.96,
+    17.35
+   ],
+   "end": [
+    36.96,
+    222.25
+   ],
+   "file": "upper_arm_left"
+  },
+  "forearm": {
+   "pivot": [
+    29.08,
+    18.4
+   ],
+   "wrist": [
+    29.08,
+    212.7
+   ],
+   "split": 212.7,
+   "split_x": 29.08,
+   "cleaned": true,
+   "file": "forearm_right"
+  },
+  "far_forearm": {
+   "pivot": [
+    31.42,
+    17.23
+   ],
+   "wrist": [
+    31.42,
+    214.37
+   ],
+   "file": "forearm_left"
+  },
+  "hand": {
+   "pivot": [
+    15.31,
+    14.13
+   ],
+   "grip": [
+    54.36,
+    67.27
+   ],
+   "grip_angle": 28,
+   "file": "fist_right"
+  },
+  "far_hand": {
+   "pivot": [
+    44.21,
+    14.06
+   ],
+   "file": "hand_left"
+  },
+  "thigh": {
+   "pivot": [
+    67.15,
+    28.74
+   ],
+   "end": [
+    67.15,
+    375.9
+   ],
+   "file": "thigh_right"
+  },
+  "shin": {
+   "pivot": [
+    57.58,
+    32.38
+   ],
+   "ankle": [
+    57.58,
+    450.54
+   ],
+   "sole": [
+    108.01,
+    626.28
+   ],
+   "file": "shin_right"
+  },
+  "foot": {
+   "pivot": [
+    72.4,
+    24.21
+   ],
+   "sole": [
+    122.83,
+    199.95
+   ],
+   "file": "foot_right"
+  },
+  "far_thigh": {
+   "pivot": [
+    62.58,
+    27.3
+   ],
+   "end": [
+    62.58,
+    367.04
+   ],
+   "file": "thigh_left"
+  },
+  "far_shin": {
+   "pivot": [
+    61.94,
+    31.44
+   ],
+   "ankle": [
+    61.94,
+    442.54
+   ],
+   "sole": [
+    122.41,
+    619.29
+   ],
+   "file": "shin_left"
+  },
+  "far_foot": {
+   "pivot": [
+    69.3,
+    24.2
+   ],
+   "sole": [
+    129.77,
+    200.95
+   ],
+   "file": "foot_left"
+  },
+  "boot_shaft": {
+   "file": "shaft_right",
+   "pivot": [
+    65.58,
+    -310.62
+   ],
+   "equipment_only": true,
+   "shin_cut_y": 369
+  },
+  "far_boot_shaft": {
+   "file": "shaft_left",
+   "pivot": [
+    62.94,
+    -304.56
+   ],
+   "equipment_only": true,
+   "shin_cut_y": 362
+  },
+  "skirt_front": {
+   "file": "skirt_front",
+   "pivot": [
+    180,
+    67
+   ],
+   "at": [
+    150,
+    408
+   ],
+   "equipment_only": true,
+   "scale": 0.75
+  },
+  "skirt_back": {
+   "file": "skirt_back",
+   "pivot": [
+    190,
+    58
+   ],
+   "at": [
+    48,
+    388
+   ],
+   "equipment_only": true,
+   "z": -7,
+   "scale": 0.85
+  },
+  "drape_1": {
+   "file": "drape_1",
+   "pivot": [
+    73,
+    61
+   ],
+   "end": [
+    75,
+    272
+   ],
+   "at": [
+    40,
+    150
+   ],
+   "equipment_only": true,
+   "scale": 0.8
+  },
+  "drape_2": {
+   "file": "drape_2",
+   "pivot": [
+    98,
+    56
+   ],
+   "equipment_only": true,
+   "scale": 0.8
+  }
+ },
+ "idle": {
+  "torso": 1.0,
+  "neck": -1.0,
+  "arm_near_up": 12.0,
+  "arm_near_lo": 72.0,
+  "blade": 4.0,
+  "arm_far_up": 1.5,
+  "arm_far_lo": 18.0,
+  "hip": 0.96,
+  "foot_near_x": 0.133,
+  "foot_far_x": -0.098
+ },
+ "ready": {
+  "torso": 5,
+  "neck": -3.5,
+  "hip": 0.92,
+  "dx": 0.012,
+  "foot_near_x": 0.24,
+  "foot_far_x": -0.22,
+  "foot_far_heel": 4.0,
+  "arm_near_up": 12.0,
+  "arm_near_lo": 72.0,
+  "blade": 4.0,
+  "arm_far_up": 11,
+  "arm_far_lo": 47
+ },
+ "walk": {
+  "lean": 3.0,
+  "stride": 0.55,
+  "lift": 0.11,
+  "bob": 0.014,
+  "arm": 24,
+  "elbow": 12.0,
+  "period": 0.9,
+  "duty": 0.61,
+  "hip": 0.898,
+  "near_arm": 0.6,
+  "near_up": 10.0,
+  "near_lo": 70.0,
+  "near_blade": 6.0,
+  "head": 0.14,
+  "reach": 0.354,
+  "push": 0.305,
+  "knee": 0.14,
+  "heel": 20.5,
+  "heel_from": 0.552
+ },
+ "run": {
+  "lean": 10.0,
+  "head": 0.2,
+  "reach": 0.321,
+  "push": 0.437,
+  "kick": 0.285,
+  "knee": 0.33,
+  "lift": 0.34,
+  "bob": 0.026,
+  "hip": 0.86,
+  "duty": 0.414,
+  "period": 0.6,
+  "arm": 37,
+  "elbow": 24.0,
+  "pump": 12.0,
+  "near_arm": 0.6,
+  "near_up": 0.0,
+  "near_lo": 72.0,
+  "near_blade": 22.0,
+  "hold": 0.0,
+  "drag": 34.0,
+  "heel": 20.0
+ },
+ "attack": [
+  [
+   0.0,
+   {}
+  ],
+  [
+   0.22,
+   {
+    "torso": 1.0,
+    "neck": -1.0,
+    "arm_near_up": 93.0,
+    "arm_near_lo": 67.0,
+    "blade": -8.0,
+    "arm_far_up": 31.0,
+    "arm_far_lo": 57.0,
+    "dx": -0.095,
+    "hip": 0.87,
+    "step": 0.0
+   }
+  ],
+  [
+   0.34,
+   {
+    "torso": -4.0,
+    "neck": -1.0,
+    "arm_near_up": 101.0,
+    "arm_near_lo": 67.0,
+    "blade": -8.0,
+    "arm_far_up": 31.0,
+    "arm_far_lo": 57.0,
+    "dx": -0.095,
+    "hip": 0.86,
+    "step": 0.0
+   }
+  ],
+  [
+   0.38,
+   {
+    "torso": 12.0,
+    "neck": -5.5,
+    "arm_near_up": 95.0,
+    "arm_near_lo": 24.0,
+    "blade": 24.0,
+    "arm_far_up": 11.0,
+    "arm_far_lo": 55.0,
+    "dx": 0.075,
+    "hip": 0.845,
+    "step": 0.105
+   }
+  ],
+  [
+   0.42,
+   {
+    "torso": 21.0,
+    "neck": -9.0,
+    "arm_near_up": 36.5,
+    "arm_near_lo": 5.5,
+    "blade": 35.0,
+    "arm_far_up": -32.0,
+    "arm_far_lo": 45.0,
+    "dx": 0.13,
+    "hip": 0.83,
+    "step": 0.15
+   }
+  ],
+  [
+   0.47,
+   {
+    "torso": 21.0,
+    "neck": -9.0,
+    "arm_near_up": 36.5,
+    "arm_near_lo": 5.5,
+    "blade": 35.0,
+    "arm_far_up": -32.0,
+    "arm_far_lo": 45.0,
+    "dx": 0.13,
+    "hip": 0.83,
+    "step": 0.15
+   }
+  ],
+  [
+   0.55,
+   {
+    "torso": 21.0,
+    "neck": -9.0,
+    "arm_near_up": 36.5,
+    "arm_near_lo": 5.5,
+    "blade": 35.0,
+    "arm_far_up": -32.0,
+    "arm_far_lo": 45.0,
+    "dx": 0.13,
+    "hip": 0.83,
+    "step": 0.15
+   }
+  ],
+  [
+   0.7,
+   {
+    "torso": 15.0,
+    "neck": -6.5,
+    "arm_near_up": 7.5,
+    "arm_near_lo": 16.0,
+    "blade": 29.0,
+    "arm_far_up": -23.0,
+    "arm_far_lo": 36.0,
+    "dx": 0.115,
+    "hip": 0.85,
+    "step": 0.15
+   }
+  ],
+  [
+   1.1,
+   {}
+  ]
+ ],
+ "far_tint": 0.77,
+ "attack_wrist": 40.0,
+ "attack_strike": 2,
+ "trail_color": [
+  0.62,
+  0.1,
+  0.05,
+  0.55
+ ],
+ "slots": {
+  "armor": [
+   "torso",
+   "upper_arm",
+   "far_upper_arm",
+   "skirt_front",
+   "skirt_back",
+   "drape_1",
+   "drape_2"
+  ],
+  "gloves": [
+   "forearm",
+   "far_forearm",
+   "hand",
+   "far_hand"
+  ],
+  "greaves": [
+   "thigh",
+   "far_thigh",
+   "shin",
+   "far_shin"
+  ],
+  "boots": [
+   "foot",
+   "far_foot",
+   "boot_shaft",
+   "far_boot_shaft"
+  ],
+  "head": [
+   "head"
+  ]
+ }
+}

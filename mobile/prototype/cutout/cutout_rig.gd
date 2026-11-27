@@ -25,7 +25,7 @@ const Z := {
 	"hair": -10,
 	"arm_far_up": -9, "arm_far_hand": -8, "arm_far_lo": -7, "foot_far": -7, "leg_far_up": -6, "leg_far_lo": -6, "boot_far": -5,
 	"crotch": -4, "foot_near": -4, "leg_near_up": -3, "leg_near_lo": -3, "boot_near": -2, "skirt_back": -2, "pelvis": -1, "head_behind": -1, "torso": 0, "skirt_front": 1, "collar": 2, "head": 4,
-	"weapon": 5, "arm_near_up": 6, "arm_near_hand": 7, "arm_near_lo": 8,
+	"weapon": 5, "arm_near_up": 6, "arm_near_hand": 7, "arm_near_lo": 8, "drape": 9,
 }
 
 ## 角度约定（度）：手臂往前摆为正；肘往前弯为正；躯干前倾为正；
@@ -84,6 +84,8 @@ const SPRINGS := {
 	"hair": [155.0, 0.65],
 	"skirt_front": [260.0, 0.6], "skirt_back": [220.0, 0.6],
 	"skirt_front_lo": [70.0, 0.3], "skirt_back_lo": [60.0, 0.3],
+	# 飘带两节都往下垂，跟着胳膊晃，慢半拍；下节更软
+	"drape_1": [120.0, 0.45], "drape_2": [70.0, 0.35],
 	# IK 算出来的腿部角度再过一层很硬的弹簧（不过冲、滞后不到一帧）：腿快伸直时膝盖角对胯高、脚位极其敏感，
 	# 差一点就跳一大截，这层把跳变压平，脚也不会打滑
 	"leg_near_up": [2500.0, 1.0], "leg_near_lo": [2500.0, 1.0], "leg_far_up": [2500.0, 1.0], "leg_far_lo": [2500.0, 1.0],
@@ -187,7 +189,8 @@ func _bone(name: String, parent: Node2D, at: Vector2) -> Node2D:
 func _attach(bone: Node2D, part: String, slot: String, far := false) -> void:
 	var s := Sprite2D.new()
 	s.centered = false
-	s.z_index = Z[slot] + 10
+	# 部件可以自己写 z 换层（比如短裙的后裙片垫到远侧腿后面）
+	s.z_index = int(rig.parts[part].get("z", Z[slot])) + 10 if rig.parts.has(part) else Z[slot] + 10
 	s.z_as_relative = false
 	if part == "torso" and float(rig.parts.torso.get("back_curve", 0.0)) > 0.0:
 		var torso: Dictionary = rig.parts.torso
@@ -269,6 +272,9 @@ func _build() -> void:
 		_attach(th, p_th, "leg_%s_up" % side, far)
 		var sh := _bone("leg_%s_lo" % side, th, _at(p_th, "end"))
 		_attach(sh, p_sh, "leg_%s_lo" % side, far)
+		var shaft := _leg_part("boot_shaft", side)
+		if _has(shaft):
+			_attach(sh, shaft, "boot_%s" % side, far)
 		if _has("foot"):
 			var ft := _bone("foot_%s" % side, sh, _at(p_sh, "ankle"))
 			_attach(ft, _leg_part("foot", side), "foot_%s" % side, far)
@@ -299,6 +305,13 @@ func _build() -> void:
 			_attach(b, flap, flap)
 			if rig.parts[flap].has("split"):
 				_split(flap, b, flap + "_lo", flap, false)
+	# 飘带：挂在近侧上臂 at 处，两节，各自往下垂（_apply 里算）
+	if _has("drape_1"):
+		var d1 := _bone("drape_1", _bones.arm_near_up, (_v(rig.parts.drape_1.at) - _v(rig.parts.upper_arm.pivot)) * _s("upper_arm"))
+		_attach(d1, "drape_1", "drape")
+		if _has("drape_2"):
+			var d2 := _bone("drape_2", d1, _at("drape_1", "end"))
+			_attach(d2, "drape_2", "drape")
 	if _has("weapon"):
 		var w: Node2D
 		if _bones.has("arm_near_hand"):
@@ -327,6 +340,10 @@ func set_outfit(outfit) -> void:
 			path = rig.parts[part].src
 			m = 0.0
 		elif not FileAccess.file_exists(path) and not ResourceLoader.exists(path, "Texture2D"):
+			if rig.parts[part].get("equipment_only", false):
+				for sprite in _sprites[part]:
+					sprite.texture = null
+				continue
 			path = "%s/%s.png" % [rig.base_dir, file]
 			m = 0.0
 		if not _textures.has(path):
@@ -353,6 +370,18 @@ func set_outfit(outfit) -> void:
 				s.material.set_shader_parameter("texture_margin", m)
 			if s.has_meta("cut"):
 				_cut(s, part, tex, m)
+
+	# 穿靴时只遮住靴筒包住的小腿下端。脱靴恢复整张小腿贴图。
+	for side in ["near", "far"]:
+		var shaft := _leg_part("boot_shaft", side)
+		if not _has(shaft):
+			continue
+		var shin := _leg_part("shin", side)
+		var margin := _margin(_dir_for(shin, outfit))
+		for sprite in _sprites[shin]:
+			sprite.region_enabled = _sprites[shaft][0].texture != null
+			if sprite.region_enabled:
+				sprite.region_rect = Rect2(0, 0, sprite.texture.get_width(), rig.parts[shaft].shin_cut_y + margin)
 
 
 func _dir_for(part: String, outfit) -> String:
@@ -987,6 +1016,15 @@ func _apply(pose: Dictionary, dt: float) -> void:
 			else:
 				want = maxf(want, upper - 25.0)
 			_bones[flap + "_lo"].rotation_degrees = _follow(flap + "_lo", want, dt) - upper
+	# 飘带：上臂在画面里的角度是 -近侧上臂角，飘带想竖直往下垂、被风往后带，带一点胳膊的摆
+	if _bones.has("drape_1"):
+		var arm_world: float = _bones.torso.rotation_degrees + _bones.arm_near_up.rotation_degrees
+		var sway := sin(_time * TAU / 1.9) * 3.0 if _action != "stand" else 0.0
+		var w1 := _follow("drape_1", drag * 1.3 + arm_world * 0.25 + sway + 4.0, dt)
+		_bones.drape_1.rotation_degrees = w1 - arm_world
+		if _bones.has("drape_2"):
+			var w2 := _follow("drape_2", drag * 1.7 + w1 * 0.4 + sway * 1.5 + 4.0, dt)
+			_bones.drape_2.rotation_degrees = w2 - w1
 	if _bones.has("weapon"):
 		var blade := _follow("blade", pose.get("blade", 0.0), dt)
 		if _bones.has("arm_near_hand"):

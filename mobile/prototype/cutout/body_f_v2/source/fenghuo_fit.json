@@ -1,0 +1,88 @@
+{
+ "grid": [
+  3,
+  4
+ ],
+ "margins": {
+  "gear/armor/凤火": 40,
+  "gear/gloves/凤火": 10,
+  "gear/head/凤火": 160,
+  "gear/boots/凤火": 80
+ },
+ "pieces": {
+  "0,0": {
+   "dir": "gear/head/凤火",
+   "file": "head",
+   "like": "parts/head.png",
+   "loose": true
+  },
+  "0,1": {
+   "dir": "gear/armor/凤火",
+   "file": "torso",
+   "like": "parts/torso.png"
+  },
+  "1,0": {
+   "dir": "gear/armor/凤火",
+   "file": "upper_arm_right",
+   "like": "parts/upper_arm_right.png"
+  },
+  "1,3": {
+   "dir": "gear/gloves/凤火",
+   "file": "forearm_right",
+   "like": "parts/forearm_right.png"
+  },
+  "2,0": {
+   "dir": "gear/gloves/凤火",
+   "file": "forearm_left",
+   "like": "parts/forearm_left.png"
+  },
+  "2,2": {
+   "dir": "gear/boots/凤火",
+   "file": "foot_right",
+   "like": "gear/boots/红金高跟靴/foot_right.png"
+  },
+  "2,2b": {
+   "mirror_of": "2,2",
+   "dir": "gear/boots/凤火",
+   "file": "foot_left",
+   "like": "gear/boots/红金高跟靴/foot_left.png"
+  },
+  "2,1": {
+   "dir": "gear/boots/凤火",
+   "file": "shaft_right",
+   "like": "gear/boots/红金高跟靴/shaft_right.png",
+   "scale_from": "2,2",
+   "loose": true
+  },
+  "2,1b": {
+   "mirror_of": "2,1",
+   "dir": "gear/boots/凤火",
+   "file": "shaft_left",
+   "like": "gear/boots/红金高跟靴/shaft_left.png",
+   "scale_from": "2,2",
+   "loose": true
+  },
+  "0,2": {
+   "dir": "gear/armor/凤火",
+   "file": "skirt_front",
+   "scale_from": "0,1"
+  },
+  "0,3": {
+   "dir": "gear/armor/凤火",
+   "file": "skirt_back",
+   "scale_from": "0,1"
+  },
+  "1,1": {
+   "dir": "gear/armor/凤火",
+   "file": "drape_1",
+   "scale_from": "0,1",
+   "scale": 0.7
+  },
+  "1,2": {
+   "dir": "gear/armor/凤火",
+   "file": "drape_2",
+   "scale_from": "0,1",
+   "scale": 0.7
+  }
+ }
+}

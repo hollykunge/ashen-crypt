@@ -15,7 +15,7 @@ WORK=${TMPDIR:-/tmp}/gen-cutout/$1
 N=${N:-3}
 mkdir -p $OUT $WORK
 
-field() { python3 -c "import json,sys;d=json.load(open('$WHO/prompts.json'));p=d[sys.argv[1]];print('\n'.join(p.get('refs') or [p['ref']]) if sys.argv[2]=='ref' else p['prompt']+'\n'+d['style'])" $KIND $1; }
+field() { python3 -c "import json,sys;d=json.load(open('$WHO/prompts.json'));p=d[sys.argv[1]];print('\n'.join(p.get('refs') or [p['ref']]) if sys.argv[2]=='ref' else p['prompt']+'\n'+d[p.get('style','style')])" $KIND $1; }
 ref_args=()
 while IFS= read -r ref; do ref_args+=(-i "$WHO/$ref"); done < <(field ref)
 PROMPT=$(field prompt)
