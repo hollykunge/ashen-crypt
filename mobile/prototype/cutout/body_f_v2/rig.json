@@ -463,7 +463,8 @@
    "skirt_front",
    "skirt_back",
    "drape_1",
-   "drape_2"
+   "drape_2",
+   "head"
   ],
   "gloves": [
    "forearm",
@@ -482,9 +483,6 @@
    "far_foot",
    "boot_shaft",
    "far_boot_shaft"
-  ],
-  "head": [
-   "head"
   ]
  }
 }

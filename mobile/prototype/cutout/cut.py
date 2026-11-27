@@ -166,7 +166,7 @@ def paste(arr, shape, x, y):
 
 
 if __name__ == "__main__":
-    # 路径都按当前目录算，在角色目录（piying/、nvjiang/）里运行
+    # 路径都按当前目录算，在角色目录（比如 piying/）里运行
     src, out = Path(sys.argv[1]), Path(sys.argv[2])
     pieces = cut(src, out)
     if "--names" in sys.argv:

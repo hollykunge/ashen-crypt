@@ -16,7 +16,7 @@ func _capture() -> void:
 	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
-	for who in ["piying", "nvjiang"]:
+	for who in ["piying", "body_f_v2"]:
 		for action in ["stand", "idle", "ready", "walk", "run", "attack", "hurt", "revive"]:
 			var rig := Rig.new()
 			view.add_child(rig)

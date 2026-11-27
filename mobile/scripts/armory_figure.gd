@@ -28,9 +28,6 @@ func display(config: Dictionary, person: Dictionary, form: String, preview := fa
 	actor.dress(Appearance.build(config.get("entries", {}), config.get("patterns", {}), form, person.get("gender", "")))
 	actor.present_outfit()
 	stature = 1.0
-	# 皮影女将竖端的月牙长刀比头高，人缩一点，刀头不顶出格子
-	if actor.puppet.who == "nvjiang":
-		stature = 0.84
 	trying_label.visible = preview
 	var stem: String = person.get("day_stem", "")
 	tint = Color.WHITE if stem.is_empty() else Roster.ELEMENT_TINTS[WuXing.stem_element(stem)].lerp(Color.WHITE, 0.8)
@@ -43,8 +40,8 @@ func _draw() -> void:
 	var height := minf(size.x * 2.0, size.y * 0.89 * stature)
 	var feet_x := size.x * 0.45
 	var feet_y := size.y * 0.90
-	if actor.puppet.who == "piying":
-		# 备战架势的刀伸向右上方，按人和刀的合计宽度取景。
+	if actor.puppet.who in ["piying", "body_f_v2"]:
+		# 男女主都握刀客那把刀，备战架势的刀伸向右上方，按人和刀的合计宽度取景。
 		height = minf(height, size.x * 1.10)
 		feet_x = size.x * 0.30
 		feet_y = size.y * 0.90

@@ -335,7 +335,7 @@ func set_outfit(outfit) -> void:
 		var dir := _dir_for(part, outfit)
 		var file: String = rig.parts[part].get("file", part)
 		var path := "%s/%s.png" % [dir, file]
-		var m := _margin(dir)
+		var m := _margin(dir, file)
 		if rig.parts[part].has("src"):
 			path = rig.parts[part].src
 			m = 0.0
@@ -377,7 +377,7 @@ func set_outfit(outfit) -> void:
 		if not _has(shaft):
 			continue
 		var shin := _leg_part("shin", side)
-		var margin := _margin(_dir_for(shin, outfit))
+		var margin := _margin(_dir_for(shin, outfit), rig.parts[shin].get("file", shin))
 		for sprite in _sprites[shin]:
 			sprite.region_enabled = _sprites[shaft][0].texture != null
 			if sprite.region_enabled:
@@ -396,11 +396,13 @@ func _dir_for(part: String, outfit) -> String:
 static var _margins := {}
 
 
-func _margin(dir: String) -> float:
+## outfit.json 的 files 可以给单张图另写 margin（凤冠的羽毛伸出头很多，头那张要留得比别的宽）
+func _margin(dir: String, file := "") -> float:
 	if not _margins.has(dir):
 		var f := dir + "/outfit.json"
-		_margins[dir] = float(JSON.parse_string(FileAccess.get_file_as_string(f)).margin) if FileAccess.file_exists(f) else 0.0
-	return _margins[dir]
+		_margins[dir] = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {}
+	var cfg: Dictionary = _margins[dir]
+	return float(cfg.get("files", {}).get(file, cfg.get("margin", 0.0)))
 
 
 ## demo.json / 调参面板里写的外观（目录名或 {槽: 目录名}）换成完整路径

@@ -39,6 +39,14 @@ func _start() -> void:
 		var her: Dictionary = game.field.look.duplicate()
 		her.gender = "female"
 		game.field.look = her
+	# 环境变量 STYLES=armor=凤火,boots=凤火：场上外观穿这几款（只改样子，看装备图在游戏里清不清楚）
+	if OS.get_environment("STYLES") != "":
+		var look: Dictionary = game.field.look.duplicate()
+		var styles := {}
+		for pair in OS.get_environment("STYLES").split(","):
+			styles[pair.get_slice("=", 0)] = pair.get_slice("=", 1)
+		look.styles = styles
+		game.field.look = look
 	if route:
 		game.challenge_button.pressed.emit()
 		_press(game.place_notice, "接敕")

@@ -91,7 +91,7 @@ def pack_rig(key):
 
 def pack(key):
     group, name = key.split("/")
-    if group in ("nvjiang", "piying"):
+    if group == "piying":
         pack_rig(key)
     elif group == "title":
         if name == "hero":

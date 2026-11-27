@@ -402,7 +402,7 @@ func _test_appearance() -> bool:
 	root.add_child(figure)
 	for gender in ["male", "female"]:
 		figure.display({}, {"gender": gender}, "jian", true)
-		_check(figure.actor.puppet.who == ("nvjiang" if gender == "female" else "piying"), "试穿显示对应皮影")
+		_check(figure.actor.puppet.who == ("body_f_v2" if gender == "female" else "piying"), "试穿显示对应皮影")
 		_check(figure.trying_label.visible, "试穿提示")
 	figure.free()
 	return true
@@ -459,16 +459,16 @@ func _test_cutout_hero() -> bool:
 	var look := Appearance.build({"armor": {"style": "青布短打"}, "boots": {"style": "云头靴"}, "gloves": {}}, {}, "sword")
 	_check(look.styles.get("armor") == "青布短打" and look.styles.get("boots") == "云头靴"
 		and not look.styles.has("gloves"), "外观带上各槽的款式名，没选款式的槽不写")
-	_check(GearStyles.who_for("female") == "nvjiang" and GearStyles.who_for("male") == "piying", "男女主各用自己那套皮影")
+	_check(GearStyles.who_for("female") == "body_f_v2" and GearStyles.who_for("male") == "piying", "男女主各用自己那套皮影")
 	_check(GearStyles.outfit("piying", {"armor": "没画过的款式", "greaves": ""}).is_empty(), "没画过的款式、空款式都不换图")
 	# 骨骼的换装槽名要和游戏的装备槽一致，换装才对得上
-	for who in ["piying", "nvjiang", "body_f"]:
+	for who in ["piying", "body_f_v2"]:
 		var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/cutout/%s/rig.json" % who))
 		for slot in cfg.get("slots", {}):
 			_check(slot in Gear.ARMOR_TYPE_SLOTS, "%s 的换装槽 %s 是游戏里的装备槽" % [who, slot])
 	var rig := CutoutHero.PuppetHero.Rig.new()
-	rig.setup("res://prototype/cutout/body_f/rig.json", "res://prototype/cutout/body_f/parts")
-	var outfit := {"greaves": "res://prototype/cutout/body_f/gear/greaves/某款"}
+	rig.setup("res://prototype/cutout/body_f_v2/rig.json", "res://prototype/cutout/body_f_v2/parts")
+	var outfit := {"greaves": "res://prototype/cutout/body_f_v2/gear/greaves/某款"}
 	_check(rig._dir_for("far_thigh", outfit) == outfit.greaves and rig._dir_for("shin", outfit) == outfit.greaves,
 		"护腿款式换左右大腿、小腿")
 	_check(rig._dir_for("torso", outfit) == rig.rig.base_dir and rig._dir_for("foot", outfit) == rig.rig.base_dir,

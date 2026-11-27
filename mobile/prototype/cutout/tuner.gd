@@ -2,7 +2,7 @@ extends Node2D
 ## 皮影调参面板：左边实时看角色动，右边拖滑块改参数，满意了点「保存」写回 <角色>/rig.json。
 ##
 ##   prototype/cutout/tune.sh            # 调主角
-##   prototype/cutout/tune.sh nvjiang   # 调山魈
+##   prototype/cutout/tune.sh body_f_v2 # 调女主
 ##
 ## 外观（部件大小）改了会重建骨骼，动作参数改了立刻生效。「站直对比」把设定图侧面放在旁边、画上 1/16 身高的方格。
 ## 保存前会把原来的 rig.json 备份成 rig.json.bak（每次打开面板只备份一次）。

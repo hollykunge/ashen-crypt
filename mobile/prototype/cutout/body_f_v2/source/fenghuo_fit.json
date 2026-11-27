@@ -6,15 +6,15 @@
  "margins": {
   "gear/armor/凤火": 40,
   "gear/gloves/凤火": 10,
-  "gear/head/凤火": 160,
   "gear/boots/凤火": 80
  },
  "pieces": {
   "0,0": {
-   "dir": "gear/head/凤火",
+   "dir": "gear/armor/凤火",
    "file": "head",
    "like": "parts/head.png",
-   "loose": true
+   "loose": true,
+   "margin": 160
   },
   "0,1": {
    "dir": "gear/armor/凤火",

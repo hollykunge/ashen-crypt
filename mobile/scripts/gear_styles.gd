@@ -14,7 +14,7 @@ static var _catalogs := {}
 
 ## 男女主各用哪套皮影
 static func who_for(gender: String) -> String:
-	return "nvjiang" if gender == "female" else "piying"
+	return "body_f_v2" if gender == "female" else "piying"
 
 
 ## 这个角色每个槽画了哪些款式：{槽: [款式名, ...]}

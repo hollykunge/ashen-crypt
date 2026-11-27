@@ -8,6 +8,7 @@
               "0,2": {"dir": "gear/armor/凤火", "file": "skirt_front", "scale_from": "0,1"}},
    "margins": {"gear/armor/凤火": 40}}
 like：对齐到这张图的轮廓（找最贴合的横竖缩放和位置），画布跟它一样大，四周再加 margin。
+margin：单张图另留的边（凤冠羽毛伸出头很多），写进 outfit.json 的 files。
 loose：对齐时伸出 like 轮廓的部分不怎么扣分（头上加了羽毛这种）。
 scale_from：跟 like 一起写时，缩放定死成那一格的（等比），只找位置（靴筒比原来的高，别压扁）。
 没有 like 时：没有对应光身件的新件（裙片、飘带），沿用那一格的缩放，紧贴裁切、四周加 margin。
@@ -132,11 +133,14 @@ def main():
     rows, cols = cfg["grid"]
     pieces = cells(key_white(Image.open(who / sheet)), rows, cols)
     margins = cfg.get("margins", {})
+    per_file = {}
     done = {}
     checks = []
     for key, spec in cfg["pieces"].items():
         piece = pieces[spec.get("mirror_of", key)] if "mirror_of" in spec else pieces[key]
-        m = margins.get(spec["dir"], 0)
+        m = spec.get("margin", margins.get(spec["dir"], 0))
+        if "margin" in spec:
+            per_file.setdefault(spec["dir"], {})[spec["file"]] = m
         out_dir = who / spec["dir"]
         out_dir.mkdir(parents=True, exist_ok=True)
         if "like" in spec:
@@ -170,7 +174,10 @@ def main():
             checks.append(check)
     for d, m in margins.items():
         (who / d).mkdir(parents=True, exist_ok=True)
-        json.dump({"margin": m}, open(who / d / "outfit.json", "w"))
+        out = {"margin": m}
+        if d in per_file:
+            out["files"] = per_file[d]
+        json.dump(out, open(who / d / "outfit.json", "w"))
     h = max(c.size[1] for c in checks)
     sheet_img = Image.new("RGB", (sum(c.size[0] + 20 for c in checks), h), (90, 60, 40))
     x = 0
