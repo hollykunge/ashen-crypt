@@ -46,7 +46,28 @@ godot --path mobile res://prototype/yizhe/duel.tscn -- auto debug    # 机器人
 godot --path mobile res://prototype/yizhe/duel.tscn -- hp=999        # 打不死，看香尽收场
 ```
 
-路线图上柳溪村已经换成这一场（`VILLAGES` 里写了 `duel: true` 的村子走 `duel.tscn`），其余村子暂时还是锣鼓点一折。
+**藤祟（古渡口）**：渡口的老艄公，答应等最后一个人上船才解缆，手里一直攥着那根缆绳。比山魈快半拍，四个按钮在它身上各换个用法：
+
+| 它在干什么 | 该按 | 按对了 |
+| --- | --- | --- |
+| 「抽」：藤条扬起，一拍半就落 | 挡 | 震开，露破绽 |
+| 「缠」：藤蔓贴地爬过来（蓝字），铙钹沙沙响 | 爬到脚下那一下砍（闪也躲得开，但不露破绽；挡会被缠住） | 斩断，露破绽 |
+| 「结」：身前结一面藤盾（金字） | 刺，扎两下 | 盾破，露破绽；砍会弹开 |
+| 「卷」：满台的藤卷过来，离灯变大泛红 | 闪 | 扑空 |
+| 「等」：转身望着河，缆绳绷紧，锣鼓停了 | 什么都别按 | 它松一松缆绳，执念掉一截，露大破绽；这时动手它回身就是一鞭 |
+
+半血后多了连抽和假抽。打赢了它松手解缆，缆绳落在地上。
+
+```sh
+godot --path mobile res://prototype/yizhe/duel.tscn -- foe=vine     # 单独打藤祟
+```
+
+路线图上柳溪村（山魈）和古渡口（藤祟）已经换成读招对打（`VILLAGES` 里写了 `duel: true` 的村子走 `duel.tscn`，打哪只看那村 `foes` 的第一只），
+其余村子暂时还是锣鼓点一折。妖王的招表在 `duel.gd` 的 `MOVES` 和 `BOSSES` 里。
+
+**画面（墨夜冷灯）**：对打不再画戏台和观众，整屏一张月夜背景图，地面对齐脚下；女主身后一团暖光，是画面里最亮的；
+妖用 `shadow.gdshader` 的 `ghost` 压暗、镂空处透绿、外沿一圈紫光；按钮是暗漆描金。背景按妖分：`art/piying/night/bg_<妖 id>.png`
+（没有就只铺黑底），图里的地面要在 68% 高度（`MOON_FLOOR`）。这套画风是从 `docs/art/style-explore/` 的十一版效果图里挑的 B。
 
 ## 单独一折
 
@@ -79,7 +100,7 @@ godot --path mobile --fixed-fps 30 res://prototype/yizhe/yizhe.tscn -- auto cap=
 - `yizhe.gd`：（旧战斗）戏台、对打套路、判定、提示和结算；从路线图进来时按村子配置开演，演完掉碎片
 - `tour_state.gd`：村子、妖、碎片、图谱的数据表、挂机上供和存档
 - `tour.gd`：巡演路线图、村子详情、供盘和收供、图谱
-- `shadow.gdshader`：影人离灯时的放大模糊
+- `shadow.gdshader`：影人离灯时的放大模糊；`ghost` 把妖染成夜色画风
 
 ## 装到 iPhone 试玩
 
@@ -96,3 +117,16 @@ xcrun devicectl device install app --device <手机 UDID> build/Build/Products/R
 ```
 
 手机 UDID 用 `xcrun devicectl list devices` 查。手机上没有清档键，要从头玩就删掉 App 重装。
+
+## 装到安卓手机试玩
+
+导出配置「Android 皮影试玩」（同样不进仓库），包名、桌面名和 iPhone 版一样，用 Godot 自带的调试签名。
+需要 Godot 4.7.2 的安卓导出模板（`android_debug.apk` 等放在 `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`）。
+手机打开开发者选项里的 USB 调试或无线调试，`adb devices` 能看到就行。
+
+```sh
+cd mobile && godot --headless --path . --export-debug "Android 皮影试玩" ../out/android-yizhe/piying.apk
+adb install -r ../out/android-yizhe/piying.apk
+```
+
+用无线调试时，导出会把 adb 重启一下，手机要过几秒才重新连上；`adb install` 报 no devices 的话先 `adb wait-for-device` 再装。

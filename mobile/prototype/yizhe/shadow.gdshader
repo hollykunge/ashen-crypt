@@ -3,6 +3,7 @@ shader_type canvas_item;
 uniform float blur = 0.0;
 uniform float shade = 0.0;
 uniform float flash = 0.0;  // 挨打、出招时一闪（往白里提）
+uniform float ghost = 0.0;  // 夜色画风的妖：皮子压暗，亮处透出鬼火绿，外沿一圈紫光
 
 varying vec4 tint;
 
@@ -24,6 +25,19 @@ void fragment() {
 			c += texture(TEXTURE, UV + DISC[i] * px);
 		}
 		c /= 13.0;
+	}
+	if (ghost > 0.0) {
+		float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		vec3 dark = c.rgb * vec3(0.5, 0.46, 0.62);
+		vec3 fire = vec3(0.45, 1.0, 0.5) * smoothstep(0.45, 0.85, l) * 0.75;
+		c.rgb = mix(c.rgb, dark + fire, ghost);
+		// 外沿一圈紫光，暗底上也认得出轮廓
+		float edge = 0.0;
+		for (int i = 0; i < 8; i++) {
+			edge = max(edge, texture(TEXTURE, UV + DISC[i] * TEXTURE_PIXEL_SIZE * 2.5).a);
+		}
+		float rim = edge * (1.0 - c.a) * ghost;
+		c = vec4(mix(vec3(0.62, 0.42, 1.0), c.rgb, c.a), max(c.a, rim * 0.4));
 	}
 	c *= tint;
 	c.rgb = mix(c.rgb, c.rgb * vec3(0.30, 0.17, 0.10), shade);

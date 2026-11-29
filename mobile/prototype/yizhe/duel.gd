@@ -22,9 +22,11 @@ const HEAD = preload("res://art/fonts/heading.ttf")
 const HIT_FX = preload("res://art/piying/fx/hit.png")
 const CRIT_FX = preload("res://art/piying/fx/crit.png")
 const SLASH_FX = preload("res://art/piying/fx/slash.png")
+const MOON_DIR := "res://art/piying/night/"
+const MOON_FLOOR := 0.68  # 月夜背景图里地面所在的高度（占图高）
 
 const HERO := "body_f_v2"
-const HERO_HEIGHT := 205.0
+const HERO_HEIGHT := 240.0
 const CELL := Vector2(160, 96)
 const TEXEL := 3.0
 const PIVOT := Vector2(80, 76)
@@ -47,21 +49,71 @@ const ACTIONS := {
 }
 const ORDER := ["guard", "dodge", "slash", "thrust"]
 
-## 招式。windup：起手几拍；impacts：第几拍落下（可以多下）；heavy：挡不住；tell：头顶亮的字
+const SKY := Color(0.55, 0.8, 0.95)
+const STILL := Color(0.78, 0.8, 0.86)
+
+## 招式。impacts：第几拍落下（可以多下）；heavy：挡不住；tell：头顶亮的字；cue：起手的锣鼓 [拍, 声, 音量]
+## answer：该怎么接（机器人照这个打）—— guard 挡 / dodge 闪 / cut 落下时砍 / charge 蓄力时刺 / pierce 刺盾 / wait 别动
+## kind：ground 贴地爬过来（落下时砍断）/ shield 结盾（只有刺扎得进）/ wait 它在等（别打它）；length：没有落点的招持续几拍
+## grow：离灯变大泛红；reach：落下时身子往前扑多远
 const MOVES := {
-	"pu": {"tell": "扑", "impacts": [2.0], "heavy": false},
-	"lian": {"tell": "扑", "impacts": [2.0, 3.0], "heavy": false},
-	"jia": {"tell": "扑", "impacts": [3.0], "heavy": false, "feint": 2.0},
-	"wei": {"tell": "危", "impacts": [3.0], "heavy": true},
-	"xu": {"tell": "蓄", "impacts": [3.0], "heavy": true, "charge": true},
+	# —— 山魈
+	"pu": {"tell": "扑", "impacts": [2.0], "heavy": false, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.85]]},
+	"lian": {"tell": "扑", "impacts": [2.0, 3.0], "heavy": false, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.85], [2.5, "da", 0.7]]},
+	"jia": {"tell": "扑", "impacts": [3.0], "heavy": false, "feint": 2.0, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.85], [2, "tai", 0.6], [2.5, "da", 0.85]]},  # 该落没落：小锣一挑，是假的
+	"wei": {"tell": "危", "impacts": [3.0], "heavy": true, "grow": true, "answer": "dodge",
+		"cue": [[0, "dong", 0.55], [1, "dong", 0.7], [1.5, "dong", 0.78], [2, "dong", 0.85], [2.25, "dong", 0.89], [2.5, "dong", 0.93], [2.75, "dong", 0.96]]},
+	"xu": {"tell": "蓄", "impacts": [3.0], "heavy": true, "charge": true, "reach": 0.0, "answer": "charge",
+		"cue": [[0, "qi", 0.6], [0.5, "dong", 0.51], [1, "dong", 0.57], [1.5, "dong", 0.63], [2, "dong", 0.69], [2.33, "dong", 0.73], [2.67, "dong", 0.77]]},
+	# —— 藤祟：比山魈快半拍，每个按钮在它身上换个用法
+	"chou": {"tell": "抽", "whip": true, "impacts": [2.0], "heavy": false, "reach": 90.0, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.7]]},
+	"lianchou": {"tell": "抽", "whip": true, "impacts": [2.0, 3.0], "heavy": false, "reach": 90.0, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.7], [2.5, "da", 0.7]]},
+	"jiachou": {"tell": "抽", "whip": true, "impacts": [3.0], "heavy": false, "feint": 2.0, "reach": 90.0, "answer": "guard",
+		"cue": [[0, "da", 0.85], [1, "da", 0.7], [2, "tai", 0.6], [2.5, "da", 0.85]]},
+	"chan": {"tell": "缠", "impacts": [2.5], "heavy": false, "kind": "ground", "reach": 0.0, "answer": "cut",
+		"cue": [[0, "qi", 0.5], [0.5, "qi", 0.35], [1, "qi", 0.55], [1.5, "qi", 0.4], [1.75, "qi", 0.6], [2.0, "qi", 0.5], [2.25, "qi", 0.65]]},
+	"juan": {"tell": "卷", "impacts": [3.0], "heavy": true, "grow": true, "answer": "dodge",
+		"cue": [[0, "dong", 0.55], [1, "dong", 0.7], [1.5, "dong", 0.78], [2, "dong", 0.85], [2.25, "dong", 0.89], [2.5, "dong", 0.93], [2.75, "dong", 0.96]]},
+	"jie": {"tell": "结", "impacts": [], "heavy": false, "kind": "shield", "length": 3.0, "answer": "pierce",
+		"cue": [[0, "cai", 0.7], [0.5, "cai", 0.5]]},
+	"deng": {"tell": "等", "impacts": [], "heavy": false, "kind": "wait", "length": 4.0, "answer": "wait",
+		"cue": [[0, "tai", 0.35]]},  # 锣鼓停了：它在等人
 }
 
-## 山魈：开头四招固定（先教扑、再教危和蓄），之后按权重随机；半血后急起来，多了假扑和连扑
-const BOSS := {
-	"id": "shanxiao", "name": "山魈", "art": "shanxiao", "height": 196.0, "hp": 160, "bpm": 84.0, "rage_bpm": 92.0,
-	"opening": ["pu", "pu", "wei", "xu"],
-	"moves1": {"pu": 5, "wei": 3, "xu": 3},
-	"moves2": {"pu": 3, "wei": 2, "xu": 2, "jia": 3, "lian": 2},
+## 第一次见到某招时的提示
+const TEACH := {
+	"pu": ["d_pu", "它往后一仰要「扑」—— 扑下来那一下按「挡」"],
+	"wei": ["d_wei", "红光「危」：它离灯变大，挡不住 —— 落下时按「闪」"],
+	"xu": ["d_xu", "它蹲下「蓄」力 —— 趁金圈收拢前按「刺」打断"],
+	"chou": ["t_chou", "藤条扬起要「抽」—— 抽下来那一下按「挡」"],
+	"chan": ["t_chan", "藤蔓贴地爬过来「缠」—— 爬到脚下时按「砍」斩断"],
+	"juan": ["t_juan", "红光「卷」：满台的藤卷过来，挡不住 —— 按「闪」"],
+	"jie": ["t_jie", "它结起藤盾「结」，砍不进去 —— 用「刺」从缝里扎"],
+	"deng": ["t_deng", "它停下来望着河「等」人上船 —— 别打它，陪它等完"],
+}
+
+## 妖王。开头几招固定（一招一招教），之后按权重随机；半血后急起来换一张招表
+const BOSSES := {
+	"shanxiao": {"id": "shanxiao", "name": "山魈", "art": "shanxiao", "height": 232.0, "hp": 160, "bpm": 84.0, "rage_bpm": 92.0,
+		"title": "山魈偷柳", "ground": "house", "hang": "willow",
+		"opening": ["pu", "pu", "wei", "xu"],
+		"moves1": {"pu": 5, "wei": 3, "xu": 3},
+		"moves2": {"pu": 3, "wei": 2, "xu": 2, "jia": 3, "lian": 2},
+		"rage_sub": "出招更快，还会假扑",
+		"rage_teach": ["d_jia", "它会假扑：小锣「台」一挑没扑下来，就再等一下再挡"]},
+	## 藤祟：渡口的老艄公，答应等最后一个人上船才解缆。手里一直攥着那根缆绳
+	"vine": {"id": "vine", "name": "藤祟", "art": "vine-spirit", "height": 224.0, "hp": 150, "bpm": 82.0, "rage_bpm": 90.0, "teach_gap": 2.2,
+		"title": "藤缠渡船", "ground": "reeds", "hang": "willow", "rope": true, "end_word": "解缆",
+		"opening": ["chou", "chou", "chan", "jie", "juan", "deng"],
+		"moves1": {"chou": 4, "chan": 3, "jie": 2, "juan": 2, "deng": 2},
+		"moves2": {"chou": 3, "lianchou": 2, "jiachou": 1, "chan": 3, "jie": 2, "juan": 2, "deng": 2},
+		"rage_sub": "抽得更密，还会假抽",
+		"rage_teach": ["t_jiachou", "它会假抽：小锣「台」一挑没抽下来，就再等一下再挡"]},
 }
 
 
@@ -100,12 +152,15 @@ var buttons := {}  # 动作 -> Rect2
 # 状态
 var state := "title"  # title / intro / fight / win / fail
 var now := 0.0
-var boss: Dictionary = BOSS
+var boss: Dictionary = BOSSES.shanxiao
 var village := ""
-var title := "山魈偷柳"
-var short_title := "山魈偷柳"
-var ground_tex: Texture2D = preload("res://art/piying/stage/house.png")
-var hang_tex: Texture2D = preload("res://art/piying/stage/willow.png")
+var title := ""
+var short_title := ""
+var ground_tex: Texture2D
+var bg_tex: Texture2D
+var button_tex: Texture2D
+var papers := []  # 打中时崩出的碎皮子
+var hang_tex: Texture2D
 var lamps := 5
 var max_lamps := 5
 var cheer := 0.0
@@ -113,7 +168,8 @@ var mantang_until := -1.0
 var rage := false
 var timed_out := false
 var result := {}
-var tally := {"good": 0, "bad": 0, "parry": 0, "dodge": 0, "break": 0, "chop": 0, "hurt": 0, "bounce": 0}
+var tally := {"good": 0, "bad": 0, "parry": 0, "dodge": 0, "break": 0, "cut": 0, "pierce": 0, "wait": 0, "chop": 0,
+	"hurt": 0, "bounce": 0}
 var combo := 0
 var best_combo := 0
 
@@ -159,6 +215,7 @@ var _frame := 0
 var _cap_to := 1e9
 var _debug := false
 var _hp_override := 0  # 测试用：hp=999 打不死，看香尽收场
+var _foe_arg := ""  # 单独试玩：foe=vine 打藤祟
 
 
 func _ready() -> void:
@@ -176,6 +233,8 @@ func _ready() -> void:
 			_debug = true
 		elif a.begins_with("hp="):
 			_hp_override = int(a.substr(3))
+		elif a.begins_with("foe="):
+			_foe_arg = a.substr(4)
 	luogu = Luogu.new()
 	add_child(luogu)
 	if _cap_dir != "":
@@ -189,12 +248,18 @@ func _ready() -> void:
 	hero = PuppetHero.new(HERO)
 	add_child(hero)
 	var style := "凤火"
+	boss = BOSSES.get(_foe_arg, BOSSES.shanxiao).duplicate(true)
+	title = boss.title
+	short_title = boss.title
+	ground_tex = load("res://art/piying/stage/%s.png" % boss.ground)
+	hang_tex = load("res://art/piying/stage/%s.png" % boss.hang) if boss.hang != "" else null
 	if TourState.village != "":
 		village = TourState.village
 		var v: Dictionary = TourState.VILLAGES[village]
-		boss = BOSS.duplicate(true)
+		# 这村闹的第一只妖就是妖王；血量按巡演第几趟、第几站加难度
 		var tuned: Dictionary = TourState.acts_for(village)[0]
-		boss.hp = int(round(float(BOSS.hp) * float(tuned.hp) / float(TourState.MONSTERS[BOSS.id].hp)))
+		boss = BOSSES[tuned.id].duplicate(true)
+		boss.hp = int(round(float(boss.hp) * float(tuned.hp) / float(TourState.MONSTERS[boss.id].hp)))
 		boss.bane = tuned.get("bane", false)
 		title = v.title
 		short_title = v.title.split(" · ")[1]
@@ -209,6 +274,9 @@ func _ready() -> void:
 	hero.wear(outfit)
 	hero.fit(HERO_HEIGHT / PuppetHero.SPRITE_HEIGHT, density)
 	hero.present()
+	var bg_path := MOON_DIR + "bg_%s.png" % boss.id
+	bg_tex = load(bg_path) if ResourceLoader.exists(bg_path) else null
+	button_tex = load(MOON_DIR + "button.png")
 	if _hp_override > 0:
 		boss = boss.duplicate(true)
 		boss.hp = _hp_override
@@ -234,12 +302,11 @@ func _layout() -> void:
 	var size := get_viewport_rect().size
 	W = size.x
 	H = size.y
-	var top := 104.0
-	var stage_h := clampf(H * 0.5, 360.0, 470.0)
-	stage = Rect2(14.0, top, W - 28.0, stage_h)
-	floor_y = stage.end.y - 16.0
-	hero_x = stage.position.x + stage.size.x * 0.26
-	foe_x = stage.position.x + stage.size.x * 0.76
+	var top := 96.0
+	floor_y = roundf(H * 0.72)
+	stage = Rect2(0.0, top, W, floor_y + 24.0 - top)
+	hero_x = stage.position.x + stage.size.x * 0.25
+	foe_x = stage.position.x + stage.size.x * 0.72
 	# 四个大按钮：左边两个防（左手拇指），右边两个攻（右手拇指）
 	var gap := 10.0
 	var bw := (W - 32.0 - gap * 3.0) / 4.0
@@ -277,6 +344,7 @@ func _build_nodes() -> void:
 	_hero_layer.material = _hero_mat
 	_foe_mat = ShaderMaterial.new()
 	_foe_mat.shader = SHADOW
+	_foe_mat.set_shader_parameter("ghost", 1.0)
 	_foe_layer.material = _foe_mat
 	_front = _layer(self, _draw_front)
 
@@ -319,7 +387,9 @@ func _schedule_bg() -> void:
 		return
 	while _bg_next < luogu.written_time() + 0.8:
 		var k := int(round((_bg_next - _grid0) / beat))
-		if k % 4 == 0:
+		if _bg_next >= float(foe.get("quiet_from", 0.0)) and _bg_next < float(foe.get("quiet_until", 0.0)):
+			pass  # 它在等人：台上台下都静下来
+		elif k % 4 == 0:
 			luogu.at(_bg_next, "tai", 0.22)
 		elif k % 4 == 2:
 			luogu.at(_bg_next, "qi", 0.14)
@@ -355,6 +425,12 @@ func _process(delta: float) -> void:
 	_drive_hero()
 	popups = popups.filter(func(p: Dictionary) -> bool: return now - p.t0 < p.life)
 	fx = fx.filter(func(f: Dictionary) -> bool: return now - f.t0 < f.get("life", 0.7))
+	for p in papers:
+		p.vel += Vector2(0, 520.0) * delta
+		p.vel *= 1.0 - 1.8 * delta
+		p.pos += p.vel * delta
+		p.rot += p.spin * delta
+	papers = papers.filter(func(p: Dictionary) -> bool: return now - p.t0 < p.life)
 	_place_layers()
 	for l in [_back, _scenery, _foe_layer, _hero_layer, _fx_layer, _front]:
 		l.queue_redraw()
@@ -397,6 +473,10 @@ func _update_foe() -> void:
 				_start_move(_pick_move(), maxf(foe.next_t, _next_beat(luogu.written_time() + 0.02)))
 		"move":
 			var m: Dictionary = MOVES[foe.move]
+			if m.has("length"):
+				if now >= foe.t0 + float(m.length) * beat:
+					_end_hold()
+				return
 			for i in foe.impacts.size():
 				if not foe.done[i] and now >= foe.impacts[i]:
 					foe.done[i] = true
@@ -410,7 +490,9 @@ func _update_foe() -> void:
 			if now >= foe.until:
 				foe.state = "idle"
 				foe.open_kind = ""
-				foe.next_t = _next_beat(now + beat * (0.6 if rage else 1.1))
+				# 头几招在教新招式，招与招之间多留点空，好看清提示
+				var gap: float = boss.get("teach_gap", 1.1) if _opening_i < boss.opening.size() else (0.6 if rage else 1.1)
+				foe.next_t = _next_beat(now + beat * gap)
 
 
 func _pick_move() -> String:
@@ -426,7 +508,7 @@ func _pick_move() -> String:
 		r -= int(table[k]) if k != _last_move else int(table[k]) / 2
 		if r < 0:
 			return k
-	return "pu"
+	return table.keys()[0]
 
 
 func _start_move(name: String, t0: float) -> void:
@@ -440,30 +522,21 @@ func _start_move(name: String, t0: float) -> void:
 	foe.impacts = []
 	foe.done = []
 	foe.result = ""
+	foe.pierces = 0
+	foe.provoked = false
+	foe.cut_t = -9.0
+	foe.bound_t = -9.0
 	for b in m.impacts:
 		foe.impacts.append(t0 + float(b) * beat)
 		foe.done.append(false)
-	var b := beat
-	# 每种招起手的锣鼓不一样：扑是两下板鼓，危是越来越紧的堂鼓，蓄是闷着的铙钹加堂鼓
-	match name:
-		"pu", "lian":
-			luogu.at(t0, "da", 0.85)
-			luogu.at(t0 + b, "da", 0.85)
-			if name == "lian":
-				luogu.at(t0 + 2.5 * b, "da", 0.7)
-		"jia":
-			luogu.at(t0, "da", 0.85)
-			luogu.at(t0 + b, "da", 0.85)
-			luogu.at(t0 + 2.0 * b, "tai", 0.6)  # 该落没落：小锣一挑，是假的
-			luogu.at(t0 + 2.5 * b, "da", 0.85)
-		"wei":
-			for k in [0.0, 1.0, 1.5, 2.0, 2.25, 2.5, 2.75]:
-				luogu.at(t0 + k * b, "dong", 0.55 + 0.15 * k)
-		"xu":
-			luogu.at(t0, "qi", 0.6)
-			for k in [0.5, 1.0, 1.5, 2.0, 2.33, 2.67]:
-				luogu.at(t0 + k * b, "dong", 0.45 + 0.12 * k)
-	_teach_move(name)
+	# 每种招起手的锣鼓不一样：扑是两下板鼓，危是越来越紧的堂鼓，蓄是闷着的铙钹加堂鼓，缠是一阵沙沙的铙钹
+	for h in m.cue:
+		luogu.at(t0 + float(h[0]) * beat, h[1], h[2])
+	if m.get("kind", "") == "wait":
+		foe.quiet_from = t0 + 0.5 * beat
+		foe.quiet_until = t0 + float(m.length) * beat
+	if TEACH.has(name):
+		_teach(TEACH[name][0], TEACH[name][1], 5.0)
 
 
 ## 第 i 下落下来：看主角这一刻在干什么
@@ -474,9 +547,14 @@ func _impact(i: int) -> void:
 	var guarding := act == "guard" and now - act_t <= ACTIONS.guard.active
 	var dodging := act == "dodge" and now - act_t <= ACTIONS.dodge.active
 	var mid := Vector2((hero_x + foe_x) * 0.5, floor_y - HERO_HEIGHT * 0.6)
-	if foe.move == "xu":
+	if m.get("charge", false):
 		fx.append({"kind": "quake", "pos": Vector2(foe_x, floor_y), "t0": now, "life": 0.6})
 		_shake = maxf(_shake, 0.6)
+	if m.get("whip", false):
+		fx.append({"kind": "whip", "t0": now, "life": 0.32, "parried": guarding})
+	if m.get("kind", "") == "ground":
+		_impact_ground(last, guarding, dodging)
+		return
 	if dodging:
 		_good("dodge")
 		luogu.now("qi", 0.7)
@@ -503,6 +581,50 @@ func _impact(i: int) -> void:
 		_teach("d_heavy", "红光「危」和震地都挡不住 —— 要按「闪」", 5.0)
 		return
 	_hurt("", 1)
+
+
+## 缠：藤爬到脚下。落下前一瞬砍下去就斩断；闪也躲得开，只是不露破绽；挡会被缠住
+func _impact_ground(last: bool, guarding: bool, dodging: bool) -> void:
+	if act == "slash" and now - act_t <= 0.6:
+		_pending = {}
+		_good("cut")
+		foe.cut_t = now
+		luogu.now("cang", 0.9)
+		_popup("斩断！", _above_hero(), GOLD, 28)
+		_add_cheer(7.0)
+		if last:
+			_open("cut", 1.8)
+			_teach("d_open_cut", "斩断了，它露出破绽 —— 快按「砍」", 4.0)
+		return
+	if dodging:
+		_good("dodge")
+		luogu.now("qi", 0.6)
+		_popup("跳开", _above_hero(), GOLD, 24)
+		_add_cheer(3.0)
+		return
+	foe.bound_t = now
+	_hurt("被缠住" if guarding else "", 1)
+	if guarding:
+		_teach("t_chan_guard", "「缠」贴着地来，挡不住 —— 爬到脚下时按「砍」斩断", 5.0)
+
+
+## 没有落点的招收尾：结盾散了；等人等完了，它松一松缆绳
+func _end_hold() -> void:
+	var m: Dictionary = MOVES[foe.move]
+	if m.get("kind", "") == "wait" and not foe.provoked:
+		_good("wait")
+		luogu.now("cang", 0.8)
+		luogu.at(luogu.written_time() + 0.25, "cheer", 0.5)
+		_popup("它松了松缆绳", Vector2((hero_x + foe_x) * 0.5, stage.position.y + 110.0), JADE, 24, 1.6)
+		_add_cheer(14.0)
+		_damage(6)
+		if foe.state == "dead":
+			return
+		_open("loose", 2.6)
+		_teach("d_open_wait", "它松了劲，露出破绽 —— 快按「砍」", 4.0)
+		return
+	foe.state = "recover"
+	foe.until = now + beat * 0.5
 
 
 func _open(kind: String, beats: float) -> void:
@@ -571,8 +693,51 @@ func _resolve_pending() -> void:
 	var action: String = _pending.action
 	_pending = {}
 	var target := _foe_center()
-	var charging: bool = foe.state == "move" and foe.move == "xu" and now >= foe.t0
-	var winding: bool = foe.state == "move" and now >= foe.t0 and not charging
+	var m: Dictionary = MOVES[foe.move] if foe.state == "move" and now >= foe.t0 else {}
+	var kind: String = m.get("kind", "")
+	var charging: bool = m.get("charge", false)
+	var winding: bool = not m.is_empty() and not charging and kind in ["", "ground"]
+	if kind == "wait":
+		# 它在等最后一个人上船，你动了手：它回身就是一鞭
+		foe.provoked = true
+		luogu.now("cai" if action == "thrust" else "cang", 0.5)
+		fx.append({"kind": "thrust" if action == "thrust" else "hit", "pos": target, "t0": now})
+		_damage(1)
+		if foe.state == "dead":
+			return
+		foe.quiet_until = now
+		_cancel_after(now + 0.02)
+		fx.append({"kind": "whip", "t0": now + 0.08, "life": 0.32, "parried": false})
+		_hurt("它还手了", 1)
+		foe.state = "recover"
+		foe.until = now + beat
+		_teach("t_deng_hit", "它在等最后一个人上船 —— 这时候动手，它会还手", 5.0)
+		return
+	if kind == "shield":
+		if action == "slash":
+			_bounce("砍在藤盾上")
+			_teach("t_jie_slash", "藤盾砍不进去 —— 用「刺」从缝里扎", 5.0)
+			return
+		foe.pierces = int(foe.pierces) + 1
+		_good("pierce")
+		luogu.now("cai", 0.85)
+		fx.append({"kind": "thrust", "pos": target + Vector2(-40, 0), "t0": now})
+		_add_cheer(5.0)
+		_damage(2)
+		if foe.state == "dead":
+			return
+		if foe.pierces >= 2:
+			_cancel_after(now + 0.02)
+			_popup("扎破了！", _above_hero(), GOLD, 28)
+			_open("break", 1.9)
+			_teach("d_open_jie", "藤盾破了，它露出破绽 —— 快按「砍」", 4.0)
+		else:
+			_popup("扎进去了", _above_hero(), GOLD, 22)
+		return
+	if kind == "ground" and action == "slash":
+		var next_i: int = foe.done.find(false)
+		if next_i >= 0 and float(foe.impacts[next_i]) - now < 0.62:
+			return  # 这一刀是冲脚下的藤去的，落下那一刻再算
 	if action == "thrust":
 		if charging:
 			# 打断蓄力：后面排好的鼓撤掉，它一个趔趄
@@ -639,6 +804,11 @@ func _damage(dmg: int) -> void:
 		dmg = int(ceil(dmg * 1.5))
 	foe.hp = maxi(0, int(foe.hp) - dmg)
 	foe.hit_t = now
+	# 打中崩出几片碎皮子，打得越重崩得越多
+	var at := _foe_center() + Vector2(-30.0, -boss.height * 0.1)
+	for k in clampi(2 + dmg / 6, 2, 9):
+		papers.append({"pos": at, "vel": Vector2(randf_range(-160, 220), randf_range(-320, -80)), "rot": randf() * TAU,
+			"spin": randf_range(-9, 9), "t0": now, "life": randf_range(0.7, 1.1)})
 	_popup("-%d" % dmg, _foe_center() + Vector2(randf_range(-20, 20), -boss.height * 0.45), Color(1.0, 0.85, 0.6), 22)
 	if foe.hp <= 0:
 		_kill()
@@ -653,8 +823,8 @@ func _enrage() -> void:
 	beat = 60.0 / float(boss.rage_bpm)
 	_bg_next = _next_beat(_bg_next - 0.001)
 	luogu.at(maxf(_grid0, luogu.written_time() + 0.02), "boom", 0.9)
-	_banner("%s 急了" % boss.name, "出招更快，还会假扑", now)
-	_teach("d_jia", "它会假扑：小锣「台」一挑没扑下来，就再等一下再挡", 6.0)
+	_banner("%s 急了" % boss.name, boss.rage_sub, now)
+	_teach(boss.rage_teach[0], boss.rage_teach[1], 6.0)
 
 
 func _kill() -> void:
@@ -666,7 +836,7 @@ func _kill() -> void:
 	luogu.at(luogu.written_time() + 0.4, "cheer", 0.9)
 	luogu.at(luogu.written_time() + 0.5, "cang", 1.0)
 	state = "win"
-	_banner("%s 伏法" % boss.name, "", now)
+	_banner("%s %s" % [boss.name, boss.get("end_word", "伏法")], "", now)
 
 
 func _time_up() -> void:
@@ -697,7 +867,7 @@ func _add_cheer(v: float) -> void:
 		mantang_until = now + MANTANG_TIME
 		lamps = mini(max_lamps, lamps + 1)
 		luogu.now("cheer", 1.0)
-		_banner("满堂彩", "添一盏灯 · 伤害翻倍", now)
+		_banner("气势满", "添一盏灯 · 伤害翻倍", now)
 		_flash = 1.0
 	if v > 0.0 and randf() < 0.6:
 		_popup("好", Vector2(randf_range(30.0, W - 30.0), stage.end.y + randf_range(26.0, 66.0)), Color(1.0, 0.86, 0.55, 0.9), 20, 0.7)
@@ -713,16 +883,6 @@ func _teach(id: String, text: String, seconds: float) -> bool:
 	hint = text
 	hint_until = now + seconds
 	return true
-
-
-func _teach_move(name: String) -> void:
-	match name:
-		"pu":
-			_teach("d_pu", "它往后一仰要「扑」—— 扑下来那一下按「挡」", 5.0)
-		"wei":
-			_teach("d_wei", "红光「危」：它离灯变大，挡不住 —— 落下时按「闪」", 5.0)
-		"xu":
-			_teach("d_xu", "它蹲下「蓄」力 —— 趁金圈收拢前按「刺」打断", 5.0)
 
 
 # ================================================================ 结算
@@ -818,12 +978,29 @@ func _bot() -> void:
 		return
 	var m: Dictionary = MOVES[foe.move]
 	var key := "%f" % foe.t0
-	if m.get("charge", false):
-		if now > foe.t0 + beat * 0.7 and not _bot_done.has(key + "x"):
-			_bot_done[key + "x"] = true
-			if randf() < 0.85:
-				press("thrust")
-				return
+	match m.answer:
+		"charge":
+			if now > foe.t0 + beat * 0.7 and not _bot_done.has(key + "x"):
+				_bot_done[key + "x"] = true
+				if randf() < 0.85:
+					press("thrust")
+					return
+		"pierce":
+			if now > foe.t0 + beat * 0.4 and int(foe.pierces) < 2:
+				if not _bot_done.has(key + "p"):
+					_bot_done[key + "p"] = randf() < 0.88
+					if not _bot_done[key + "p"]:
+						press("slash")
+						return
+				if _bot_done[key + "p"]:
+					press("thrust")
+			return
+		"wait":
+			if now > foe.t0 + beat and not _bot_done.has(key + "w"):
+				_bot_done[key + "w"] = true
+				if randf() < 0.12:
+					press("slash")
+			return
 	for i in foe.impacts.size():
 		if foe.done[i]:
 			continue
@@ -835,8 +1012,8 @@ func _bot() -> void:
 			break
 		if now >= foe.impacts[i] - plan.lead + (0.3 if plan.late else 0.0):
 			plan.used = true
-			var right := "dodge" if m.heavy else "guard"
-			press(("guard" if right == "dodge" else "dodge") if plan.wrong and m.heavy else right)
+			var right: String = {"guard": "guard", "dodge": "dodge", "cut": "slash", "charge": "dodge"}[m.answer]
+			press("guard" if plan.wrong and right != "guard" else right)
 		break
 
 
@@ -858,7 +1035,7 @@ func _place_layers() -> void:
 ## 危：它往灯那边退，影子越来越大
 func _foe_grow() -> float:
 	var g := 1.06 if rage else 1.0
-	if foe.get("state", "") == "move" and foe.move == "wei" and now >= foe.t0:
+	if foe.get("state", "") == "move" and MOVES[foe.move].get("grow", false) and now >= foe.t0:
 		var hit_t: float = foe.impacts[0]
 		var u := clampf((now - foe.t0) / (hit_t - foe.t0), 0.0, 1.0)
 		var back := clampf(1.0 - (now - hit_t) / 0.35, 0.0, 1.0) if now > hit_t else 1.0
@@ -884,54 +1061,39 @@ func _light() -> float:
 
 
 func _draw_back(c: Node2D) -> void:
-	c.draw_rect(Rect2(0, 0, W, H), Color(0.07, 0.045, 0.035))
-	var frame := stage.grow(12.0)
-	c.draw_rect(frame, Color(0.24, 0.07, 0.04))
-	c.draw_rect(frame.grow(-4.0), Color(0.36, 0.1, 0.05), false, 2.0)
+	c.draw_rect(Rect2(0, 0, W, H), Color(0.04, 0.02, 0.02))
+	if bg_tex == null:
+		return
+	# 铺满整屏，图里的地面对齐 floor_y；灯灭得越多越暗
+	var tw := float(bg_tex.get_width())
+	var th := float(bg_tex.get_height())
+	var s := maxf(W / tw, H / th)
+	var pos := Vector2((W - tw * s) * 0.5, floor_y - th * s * MOON_FLOOR)
+	var light := minf(_light(), 1.1)
+	c.draw_texture_rect(bg_tex, Rect2(pos, Vector2(tw, th) * s), false, Color(light, light, light))
 
 
 func _draw_screen(c: Node2D) -> void:
-	var light := _light()
-	var lamp := Vector2(stage.get_center().x, stage.position.y + stage.size.y * 0.46)
-	var reach := stage.size.length() * 0.6
+	# 女主身后一团暖灯光，把她从暗底里托出来
+	var glow := Vector2(hero_x + 10.0, floor_y - HERO_HEIGHT * 0.5)
+	var warm := 1.0 + 0.04 * sin(now * 11.0)
+	for k in 6:
+		var r := (150.0 - k * 22.0) * warm
+		c.draw_circle(glow, r, Color(1.0, 0.55, 0.2, 0.035))
+	# 地上一道冷月光，脚下站得住
+	c.draw_rect(Rect2(0.0, floor_y - 2.0, W, 3.0), Color(0.6, 0.7, 1.0, 0.16))
+	# 危招起手：整屏泛红
 	var danger := _danger()
-	var step := 8.0
-	var y := stage.position.y
-	while y < stage.end.y:
-		var x := stage.position.x
-		while x < stage.end.x:
-			var d := (Vector2(x + step * 2.0, y + step * 0.5) - lamp).length() / reach
-			var col := Color(1.0, 0.82, 0.5).lerp(Color(0.62, 0.3, 0.11), clampf(d * 1.05, 0.0, 1.0))
-			col = col.lerp(Color(0.2, 0.08, 0.03), clampf(d - 0.72, 0.0, 1.0) * 1.8)
-			if now < mantang_until:
-				col = col.lerp(Color(1.0, 0.62, 0.3), 0.12)
-			if danger > 0.0:
-				col = col.lerp(Color(0.95, 0.3, 0.15), danger * 0.22)
-			c.draw_rect(Rect2(x, y, step * 4.0, step), Color(col.r * light, col.g * light, col.b * light))
-			x += step * 4.0
-		y += step
-	var gx := stage.position.x + 9.0
-	while gx < stage.end.x:
-		c.draw_line(Vector2(gx, stage.position.y), Vector2(gx, stage.end.y), Color(0.45, 0.2, 0.06, 0.05), 2.0)
-		gx += 23.0
-	var bw := stage.size.x * 1.02
-	var bh := bw * ground_tex.get_height() / ground_tex.get_width()
-	if bh > stage.size.y * 0.42:
-		bh = stage.size.y * 0.42
-		bw = bh * ground_tex.get_width() / ground_tex.get_height()
-	var tint := Color(0.82 * light, 0.66 * light, 0.5 * light, 0.72)
-	c.draw_texture_rect(ground_tex, Rect2(stage.get_center().x - bw * 0.5, floor_y - bh + 14.0, bw, bh), false, tint)
-	if hang_tex != null:
-		var ww := stage.size.x * 0.5
-		var wh := ww * hang_tex.get_height() / hang_tex.get_width()
-		c.draw_texture_rect(hang_tex, Rect2(stage.position.x - 18.0, stage.position.y - 30.0, ww, wh), false,
-			Color(0.8 * light, 0.72 * light, 0.55 * light, 0.75))
+	if danger > 0.0:
+		c.draw_rect(stage, Color(0.9, 0.05, 0.02, danger * 0.25))
+	if now < mantang_until:
+		c.draw_rect(stage, Color(1.0, 0.75, 0.3, 0.06))
 	_draw_incense(c)
 
 
 ## 危招起手时幕布泛红
 func _danger() -> float:
-	if foe.get("state", "") not in ["move", "recover"] or foe.move != "wei" or now < foe.t0:
+	if foe.get("state", "") not in ["move", "recover"] or not MOVES[foe.move].get("grow", false) or now < foe.t0:
 		return 0.0
 	var hit_t: float = foe.impacts[0]
 	return clampf((now - foe.t0) / (hit_t - foe.t0), 0.0, 1.0) * clampf(1.0 - (now - hit_t) / 0.3, 0.0, 1.0)
@@ -946,8 +1108,8 @@ func _draw_incense(c: Node2D) -> void:
 	var full := 86.0
 	# 香炉
 	c.draw_colored_polygon(PackedVector2Array([base + Vector2(-16, 0), base + Vector2(16, 0), base + Vector2(11, 16), base + Vector2(-11, 16)]),
-		Color(0.22, 0.09, 0.04, 0.85))
-	c.draw_line(base + Vector2(-18, 0), base + Vector2(18, 0), Color(0.3, 0.12, 0.05, 0.9), 3.0)
+		Color(0.45, 0.3, 0.16, 0.9))
+	c.draw_line(base + Vector2(-18, 0), base + Vector2(18, 0), Color(0.7, 0.5, 0.25, 0.9), 3.0)
 	var top := base - Vector2(0, full * left)
 	c.draw_line(base, top, Color(0.42, 0.2, 0.08, 0.9), 3.0)
 	if left > 0.0 and state in ["intro", "fight"]:
@@ -957,8 +1119,9 @@ func _draw_incense(c: Node2D) -> void:
 			var p := top + Vector2(sin(u * 7.0 + k) * 6.0 * u, -u * 46.0)
 			c.draw_circle(p, 2.0 + u * 3.0, Color(0.35, 0.25, 0.2, 0.25 * (1.0 - u)))
 	var secs := int(ceil(left * INCENSE))
+	c.draw_rect(Rect2(base + Vector2(-20, 21), Vector2(40, 18)), Color(0.02, 0.02, 0.06, 0.65))
 	c.draw_string(FONT, base + Vector2(-14, 34), "%d:%02d" % [secs / 60, secs % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
-		Color(0.3, 0.12, 0.05, 0.85))
+		Color(0.95, 0.8, 0.55, 0.9))
 
 
 func _drive_hero() -> void:
@@ -1024,6 +1187,7 @@ func _draw_foe(c: Node2D) -> void:
 	var tilt := 0.0
 	var squash := 1.0
 	var tint := Color(1.12, 1.06, 0.98)
+	var face := -1.0  # 图集朝右，翻过来朝左对着主角
 	var st: String = foe.state
 	var ph := fposmod((now - _grid0) / beat, 1.0)
 	if st == "enter":
@@ -1057,8 +1221,18 @@ func _draw_foe(c: Node2D) -> void:
 		var since_strike := now - last_hit
 		if since_strike < 0.4:
 			frame = 5 if since_strike < 0.14 else 6
-			var reach := 0.0 if foe.move == "xu" else 150.0
+			var reach: float = MOVES[foe.move].get("reach", 150.0)
 			pos.x -= reach * (1.0 if since_strike < 0.14 else 1.0 - (since_strike - 0.14) / 0.26)
+		elif st == "move" and now >= foe.t0 and MOVES[foe.move].get("kind", "") == "wait":
+			# 等：转过身望着河，攥紧缆绳
+			frame = 7
+			face = 1.0
+			pos.x += 10.0
+			tilt = sin(now * 1.4) * 0.025
+		elif st == "move" and now >= foe.t0 and MOVES[foe.move].get("kind", "") == "shield":
+			frame = 4
+			squash = 0.96
+			pos.x += 10.0
 		elif st == "move" and now >= foe.t0:
 			var m: Dictionary = MOVES[foe.move]
 			var next_i: int = foe.done.find(false)
@@ -1099,14 +1273,49 @@ func _draw_foe(c: Node2D) -> void:
 			pos.x += 34.0 * (1.0 - since_parry / 0.35)
 			frame = 6
 	var light := _light()
-	c.draw_set_transform(pos, tilt, Vector2(-px, px * squash))
+	if boss.get("rope", false):
+		_draw_rope(c, pos, st, light)
+	c.draw_set_transform(pos, tilt, Vector2(face * px, px * squash))
 	var cell := CELL * TEXEL
 	var region := Rect2(Vector2(frame % 4, frame / 4) * cell, cell)
 	c.draw_texture_rect_region(_atlas, Rect2(-PIVOT, CELL), region, Color(tint.r * light, tint.g * light, tint.b * light, alpha))
 	c.draw_set_transform(Vector2.ZERO)
 
 
+## 藤祟手里那根缆绳，一头拴在台右边看不见的渡船上。等人的时候绷紧；解缆之后落在地上
+func _draw_rope(c: Node2D, body: Vector2, st: String, light: float) -> void:
+	var col := Color(0.2 * light, 0.1 * light, 0.05 * light, 0.9)
+	var boat := Vector2(stage.end.x + 30.0, floor_y - 34.0)
+	if st == "dead":
+		var a := clampf(1.0 - (now - float(foe.dead_at) - 1.2) / 0.8, 0.0, 1.0)
+		var drop := clampf((now - float(foe.dead_at)) / 0.5, 0.0, 1.0)
+		var pts := PackedVector2Array()
+		for k in 17:
+			var u := k / 16.0
+			var x := lerpf(body.x - 10.0, boat.x, u)
+			var y := lerpf(lerpf(body.y - boss.height * 0.45, floor_y - 2.0, drop), boat.y + 30.0 * drop, u)
+			pts.append(Vector2(x, y + sin(u * 9.0) * 3.0 * drop))
+		c.draw_polyline(pts, Color(col.r, col.g, col.b, col.a * a), 3.0)
+		return
+	var waiting: bool = st == "move" and now >= foe.t0 and MOVES[foe.move].get("kind", "") == "wait"
+	var hand := body + Vector2(18.0 if waiting else 28.0, -boss.height * 0.47)
+	var sag := 4.0 if waiting else 26.0 + sin(now * 1.7) * 4.0
+	var pts := PackedVector2Array()
+	for k in 17:
+		var u := k / 16.0
+		pts.append(hand.lerp(boat, u) + Vector2(0, sag * 4.0 * u * (1.0 - u)))
+	c.draw_polyline(pts, col, 4.0)
+
+
 func _draw_fx(c: Node2D) -> void:
+	_draw_vines(c)
+	for p in papers:
+		var a := clampf(1.0 - (now - p.t0) / p.life, 0.0, 1.0)
+		c.draw_set_transform(p.pos, p.rot, Vector2(1.0, absf(sin(p.rot * 1.7)) * 0.7 + 0.3))
+		var col := Color(1.0, 0.8, 0.35, a) if p.spin > 0.0 else Color(1.0, 0.35, 0.75, a)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(-6, -8), Vector2(5, -5), Vector2(4, 8), Vector2(-4, 5)]), col)
+		c.draw_circle(Vector2.ZERO, 9.0, Color(col.r, col.g, col.b, a * 0.18))
+		c.draw_set_transform(Vector2.ZERO)
 	for f in fx:
 		var life: float = f.get("life", 0.7)
 		var u: float = (now - f.t0) / life
@@ -1121,7 +1330,7 @@ func _draw_fx(c: Node2D) -> void:
 				var a := clampf(1.0 - u * 1.6, 0.0, 1.0)
 				var size := Vector2(300, 202) * (1.0 + u * 0.4)
 				c.draw_set_transform(f.pos, -0.3 + u * 0.5, Vector2.ONE)
-				c.draw_texture_rect(_slash_tex, Rect2(-size * 0.5, size), false, Color(1, 1, 1, a))
+				c.draw_texture_rect(_slash_tex, Rect2(-size * 0.5, size), false, Color(1.0, 0.7, 0.95, a))
 				c.draw_set_transform(Vector2.ZERO)
 			"thrust":
 				# 刺：一道直的亮线戳过去
@@ -1138,6 +1347,19 @@ func _draw_fx(c: Node2D) -> void:
 					c.draw_line(f.pos + Vector2(cos(ang), sin(ang)) * r0, f.pos + Vector2(cos(ang), sin(ang)) * r1,
 						Color(1.0, 0.92, 0.6, a), 3.0)
 				c.draw_circle(f.pos, 14.0 * (1.0 - u), Color(1.0, 0.97, 0.85, a))
+			"whip":
+				# 抽：一道藤鞭从它手里甩到主角身前
+				if now < f.t0:
+					continue
+				var a := clampf(1.0 - u, 0.0, 1.0)
+				var from := Vector2(foe_x - 70.0, floor_y - boss.height * 0.62)
+				var to := Vector2(hero_x + (70.0 if f.parried else 20.0), floor_y - HERO_HEIGHT * 0.62)
+				var ctrl := (from + to) * 0.5 + Vector2(0, -90.0 * (1.0 - u))
+				var pts := PackedVector2Array()
+				for k in 13:
+					var v := k / 12.0
+					pts.append(from.lerp(ctrl, v).lerp(ctrl.lerp(to, v), v))
+				c.draw_polyline(pts, Color(0.18, 0.1, 0.04, a), 5.0 * a + 1.0)
 			"quake":
 				# 震地：一道土浪沿台面推过去
 				var a := clampf(1.0 - u, 0.0, 1.0)
@@ -1148,20 +1370,81 @@ func _draw_fx(c: Node2D) -> void:
 						Vector2(xx + 14, floor_y)]), Color(0.35, 0.16, 0.06, a * 0.8))
 
 
+## 藤祟的几样藤：贴地爬过来的「缠」、斩断的残藤、缠在脚上的藤圈、身前的藤盾
+func _draw_vines(c: Node2D) -> void:
+	if state == "title" or foe.is_empty() or foe.move == "":
+		return
+	var m: Dictionary = MOVES[foe.move]
+	var ink := Color(0.17, 0.09, 0.03)
+	var kind: String = m.get("kind", "")
+	if kind == "ground" and foe.state in ["move", "recover", "open"] and now >= foe.t0:
+		var hit_t: float = foe.impacts[0]
+		var start := foe_x - 40.0
+		var reach_x := hero_x + 16.0
+		var tip := 0.0
+		var a := 1.0
+		if now < hit_t:
+			tip = _ease(clampf((now - foe.t0) / (hit_t - foe.t0), 0.0, 1.0))
+		elif now - float(foe.cut_t) < 0.7:
+			# 斩断：前半截弹起来散掉，后半截缩回去
+			var u := (now - float(foe.cut_t)) / 0.7
+			for k in 3:
+				var p := Vector2(reach_x + 40.0 + k * 26.0, floor_y - 6.0 - 60.0 * u * (1.0 - u) * (1.0 + k * 0.4))
+				c.draw_set_transform(p, u * (3.0 + k), Vector2.ONE)
+				c.draw_line(Vector2(-12, 0), Vector2(12, 0), Color(ink.r, ink.g, ink.b, 1.0 - u), 5.0)
+				c.draw_set_transform(Vector2.ZERO)
+			tip = 0.55 * (1.0 - u)
+		else:
+			var back := clampf((now - hit_t) / 0.5, 0.0, 1.0)
+			tip = 1.0 - back
+		if tip > 0.0:
+			var end_x := lerpf(start, reach_x, tip)
+			var pts := PackedVector2Array()
+			var n := 24
+			for k in n + 1:
+				var v := k / float(n)
+				var x := lerpf(start, end_x, v)
+				var lift := 0.0
+				if v > 0.85 and now < hit_t:
+					lift = (v - 0.85) / 0.15 * 22.0 * tip  # 藤梢翘起来，像蛇抬头
+				pts.append(Vector2(x, floor_y - 12.0 - lift + sin(v * 14.0 - now * 9.0) * 5.0))
+			# 先描一圈亮边，好从芦苇里认出来
+			c.draw_polyline(pts, Color(1.0, 0.85, 0.55, 0.55 * a), 14.0)
+			c.draw_polyline(pts, Color(ink.r, ink.g, ink.b, a), 9.0)
+			for k in range(3, n, 3):
+				var side := -1.0 if k % 2 == 0 else 1.0
+				c.draw_circle(pts[k] + Vector2(0, 8.0 * side), 5.0, Color(0.3, 0.4, 0.12, a))
+	if now - float(foe.get("bound_t", -9.0)) < 0.8:
+		# 被缠住：藤在脚上绕了几圈
+		var u := (now - float(foe.bound_t)) / 0.8
+		var at := Vector2(hero_x, floor_y) + _hero_offset()
+		for k in 3:
+			var y := at.y - 14.0 - k * 22.0
+			c.draw_arc(Vector2(at.x, y), 24.0 - k * 2.0, 0.2, PI + 0.6, 14, Color(ink.r, ink.g, ink.b, 1.0 - u), 5.0)
+	if kind == "shield" and foe.state == "move" and now >= foe.t0:
+		var appear := clampf((now - foe.t0) / 0.3, 0.0, 1.0)
+		var center := Vector2(foe_x - 62.0, floor_y - boss.height * 0.5)
+		var r := 58.0 * appear
+		for k in 6:
+			var a0 := k * TAU / 6.0 + now * 0.4
+			c.draw_arc(center + Vector2(cos(a0), sin(a0)) * 10.0, r, a0, a0 + 2.2, 18, ink, 6.0)
+		for k in 8:
+			var a0 := k * TAU / 8.0
+			c.draw_circle(center + Vector2(cos(a0), sin(a0)) * r * 0.9, 5.0, Color(0.25, 0.32, 0.1, 0.95))
+		if int(foe.pierces) >= 1:
+			c.draw_line(center + Vector2(-20, -24), center + Vector2(8, 4), Color(1.0, 0.85, 0.5, 0.8), 3.0)
+			c.draw_line(center + Vector2(8, 4), center + Vector2(-6, 26), Color(1.0, 0.85, 0.5, 0.8), 3.0)
+
+
 # ================================================================ 画：台口、按钮、提示
 
 func _draw_front(c: Node2D) -> void:
-	var light := _light()
-	var sill := Rect2(stage.position.x - 12.0, floor_y, stage.size.x + 24.0, stage.end.y - floor_y + 12.0)
-	c.draw_rect(sill, Color(0.2, 0.07, 0.035))
-	c.draw_line(Vector2(sill.position.x, floor_y), Vector2(sill.end.x, floor_y), Color(0.55, 0.26, 0.08) * light, 2.5)
 	_draw_valance(c)
-	_draw_audience(c, light)
 	_draw_top(c)
 	_draw_tell(c)
 	_draw_buttons(c)
 	if now < mantang_until:
-		_text(c, HEAD, "满堂彩", Vector2(stage.position.x + 52.0, stage.position.y + 70.0), 22, Color(1.0, 0.8, 0.4, 0.9), true)
+		_text(c, HEAD, "气势满", Vector2(stage.position.x + 52.0, stage.position.y + 70.0), 22, Color(1.0, 0.8, 0.4, 0.9), true)
 	if combo >= 3 and state == "fight":
 		_text(c, HEAD, "%d" % combo, Vector2(stage.position.x + 40.0, stage.position.y + 112.0), 30, GOLD * Color(1, 1, 1, 0.85), true)
 		_text(c, FONT, "连对", Vector2(stage.position.x + 40.0, stage.position.y + 132.0), 13, GOLD * Color(1, 1, 1, 0.75), true)
@@ -1176,19 +1459,12 @@ func _draw_front(c: Node2D) -> void:
 
 func _draw_valance(c: Node2D) -> void:
 	var top := stage.position.y - 14.0
-	c.draw_rect(Rect2(stage.position.x - 12.0, top, stage.size.x + 24.0, 30.0), Color(0.5, 0.08, 0.05))
-	c.draw_line(Vector2(stage.position.x - 12.0, top + 30.0), Vector2(stage.end.x + 12.0, top + 30.0), Color(0.85, 0.62, 0.25), 2.0)
-	var n := 13
-	for k in n:
-		var x := stage.position.x + (k + 0.5) * stage.size.x / n
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 12, top + 30), Vector2(x + 12, top + 30), Vector2(x, top + 44)]),
-			Color(0.42, 0.06, 0.04))
 	for k in max_lamps:
 		var x := stage.get_center().x + (k - (max_lamps - 1) * 0.5) * 34.0
 		var y := top + 52.0
-		c.draw_line(Vector2(x, top + 30), Vector2(x, y - 6), Color(0.3, 0.15, 0.06), 1.5)
+		c.draw_line(Vector2(x, top + 14), Vector2(x, y - 6), Color(0.55, 0.35, 0.2), 1.5)
 		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 9, y - 6), Vector2(x + 9, y - 6), Vector2(x + 5, y + 2), Vector2(x - 5, y + 2)]),
-			Color(0.35, 0.18, 0.07))
+			Color(0.6, 0.12, 0.06))
 		if k < lamps:
 			var flick := 1.0 + 0.15 * sin(now * 17.0 + k * 2.1)
 			c.draw_circle(Vector2(x, y - 12), 11.0 * flick, Color(1.0, 0.7, 0.25, 0.18))
@@ -1224,14 +1500,16 @@ func _draw_top(c: Node2D) -> void:
 	if state == "title":
 		return
 	_text(c, FONT, "%s%s" % [boss.name, "  · 急" if rage else ""], Vector2(22.0, 64.0), 15, Color(0.85, 0.72, 0.55), false)
-	var bar := Rect2(22.0, 74.0, W - 44.0, 7.0)
-	c.draw_rect(bar, Color(0.18, 0.08, 0.05))
-	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(foe.hp) / float(boss.hp), bar.size.y)), VERMILION)
+	var bar := Rect2(22.0, 73.0, W - 44.0, 9.0)
+	c.draw_rect(bar.grow(3.0), Color(0.05, 0.02, 0.02, 0.9))
+	c.draw_rect(bar.grow(3.0), Color(0.85, 0.62, 0.3, 0.8), false, 1.5)
+	c.draw_rect(bar, Color(0.2, 0.04, 0.03))
+	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(foe.hp) / float(boss.hp), bar.size.y)), Color(0.85, 0.1, 0.06))
 	c.draw_line(Vector2(bar.position.x + bar.size.x * 0.5, bar.position.y - 2), Vector2(bar.position.x + bar.size.x * 0.5, bar.end.y + 2),
 		Color(0.95, 0.8, 0.5, 0.7), 1.5)
 	# 叫好
 	var cb := Rect2(W - 130.0, 56.0, 108.0, 6.0)
-	_text(c, FONT, "叫好", Vector2(cb.position.x - 34.0, 64.0), 12, Color(0.9, 0.76, 0.5), false)
+	_text(c, FONT, "气势", Vector2(cb.position.x - 34.0, 64.0), 12, Color(0.9, 0.76, 0.5), false)
 	c.draw_rect(cb, Color(0.16, 0.08, 0.05))
 	c.draw_rect(Rect2(cb.position, Vector2(cb.size.x * cheer / 100.0, cb.size.y)), Color(1.0, 0.72, 0.3))
 
@@ -1245,15 +1523,28 @@ func _draw_tell(c: Node2D) -> void:
 	var fill := 1.0
 	var grow := _foe_grow()
 	var at := Vector2(foe_x - 6.0, floor_y - boss.height * grow - 22.0)
+	var charge := false
 	if foe.state == "move" and now >= foe.t0:
 		var m: Dictionary = MOVES[foe.move]
-		var next_i: int = foe.done.find(false)
-		if next_i < 0:
-			return
 		ch = m.tell
-		var hit_t: float = foe.impacts[next_i]
-		fill = clampf((now - foe.t0) / maxf(hit_t - foe.t0, 0.01), 0.0, 1.0)
-		col = VERMILION if m.heavy and not m.get("charge", false) else (GOLD if m.get("charge", false) else Color(0.95, 0.9, 0.8))
+		charge = m.get("charge", false)
+		if m.has("length"):
+			fill = clampf((now - foe.t0) / (float(m.length) * beat), 0.0, 1.0)
+		else:
+			var next_i: int = foe.done.find(false)
+			if next_i < 0:
+				return
+			var hit_t: float = foe.impacts[next_i]
+			fill = clampf((now - foe.t0) / maxf(hit_t - foe.t0, 0.01), 0.0, 1.0)
+		match m.get("kind", ""):
+			"ground":
+				col = SKY
+			"shield":
+				col = GOLD
+			"wait":
+				col = STILL
+			_:
+				col = VERMILION if m.heavy and not charge else (GOLD if charge else Color(0.95, 0.9, 0.8))
 	elif foe.state == "open":
 		ch = "隙"
 		col = JADE
@@ -1264,7 +1555,7 @@ func _draw_tell(c: Node2D) -> void:
 	var pulse := 1.0 + 0.08 * sin(now * 14.0)
 	c.draw_circle(at, (r + 6.0) * pulse, Color(col.r, col.g, col.b, 0.18))
 	c.draw_circle(at, r, Color(0.12, 0.05, 0.02, 0.9))
-	if ch == "蓄":
+	if charge:
 		# 金圈从外往里收：收拢就要震地了
 		c.draw_arc(at, r + 4.0 + 40.0 * (1.0 - fill), 0, TAU, 40, Color(GOLD.r, GOLD.g, GOLD.b, 0.4 + 0.5 * fill), 3.0)
 	c.draw_arc(at, r, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, col, 3.0)
@@ -1289,20 +1580,21 @@ func _draw_buttons(c: Node2D) -> void:
 		box.position.x += shake
 		if down:
 			box = box.grow(-3.0)
-		var defend := k < 2
-		var face := Color(0.32, 0.12, 0.05) if defend else Color(0.45, 0.1, 0.05)
-		if down:
-			face = face.lightened(0.25)
-		c.draw_rect(box, face)
-		c.draw_rect(box, Color(0.95, 0.7, 0.35, 0.9 if down else 0.55), false, 2.0)
-		var glyph_col := Color(1.0, 0.9, 0.7)
-		_text(c, HEAD, ACTIONS[id].name, box.get_center() + Vector2(0, 10), 40, glyph_col, true)
-		_text(c, FONT, ACTIONS[id].sub, Vector2(box.get_center().x, box.end.y - 10.0), 12, Color(0.9, 0.75, 0.55, 0.8), true)
+		# 暗漆描金的按钮，金字；按下去亮一下
+		var paper := box.grow(4.0)
+		var lit := 1.25 if down else 1.0
+		if button_tex != null:
+			c.draw_texture_rect(button_tex, paper, false, Color(lit, lit, lit))
+		else:
+			c.draw_rect(box, Color(0.2, 0.06, 0.05) * lit)
+		var glyph_col := Color(1.0, 0.86, 0.5)
+		_text(c, HEAD, ACTIONS[id].name, box.get_center() + Vector2(0, 8), 40, glyph_col, true)
+		_text(c, FONT, ACTIONS[id].sub, Vector2(box.get_center().x, box.end.y - 13.0), 12, Color(0.9, 0.78, 0.6, 0.85), true)
 		# 收势中：按钮压暗，从上往下退
 		if state == "fight" and now < busy_until:
 			var total: float = ACTIONS[act].busy if act != "" else 0.35
 			var u := clampf((busy_until - now) / total, 0.0, 1.0)
-			c.draw_rect(Rect2(box.position, Vector2(box.size.x, box.size.y * u)), Color(0, 0, 0, 0.35))
+			c.draw_rect(Rect2(box.position, Vector2(box.size.x, box.size.y * u)), Color(0, 0, 0, 0.45))
 	_text(c, FONT, "防", Vector2((buttons.guard.position.x + buttons.dodge.end.x) * 0.5, buttons.guard.end.y + 22.0), 12,
 		Color(0.7, 0.6, 0.48), true)
 	_text(c, FONT, "攻", Vector2((buttons.slash.position.x + buttons.thrust.end.x) * 0.5, buttons.guard.end.y + 22.0), 12,
@@ -1350,12 +1642,18 @@ func _draw_overlay(c: Node2D) -> void:
 		_text(c, HEAD, "香尽收场" if timed_out else "收锣", Vector2(W * 0.5, cy - 70), 22, Color(0.9, 0.75, 0.5, a), true)
 		_text(c, HEAD, grade, Vector2(W * 0.5, cy), 46, Color(1.0, 0.8, 0.4, a), true)
 		var used := minf(now - fight_t, INCENSE) if not timed_out else INCENSE
-		var lines := ["挡 %d   闪 %d   打断 %d   砍破绽 %d" % [tally.parry, tally.dodge, tally["break"], tally.chop],
-			"挨打 %d   被架住 %d   最长连对 %d" % [tally.hurt, tally.bounce, best_combo],
+		var did := []
+		for pair in [["挡", "parry"], ["闪", "dodge"], ["打断", "break"], ["斩藤", "cut"], ["扎盾", "pierce"], ["陪等", "wait"], ["砍破绽", "chop"]]:
+			if tally[pair[1]] > 0 or pair[1] in ["parry", "dodge", "chop"]:
+				did.append("%s %d" % [pair[0], tally[pair[1]]])
+		var lines := ["   ".join(did.slice(0, 4))]
+		if did.size() > 4:
+			lines.append("   ".join(did.slice(4)))
+		lines += ["挨打 %d   被架住 %d   最长连对 %d" % [tally.hurt, tally.bounce, best_combo],
 			"剩灯 %d / %d   用时 %d 秒" % [lamps, max_lamps, int(used)]]
 		for k in lines.size():
 			_text(c, FONT, lines[k], Vector2(W * 0.5, cy + 54 + k * 28), 16, Color(0.95, 0.88, 0.75, a), true)
-		var y := cy + 150.0
+		var y := cy + 66.0 + lines.size() * 28.0
 		var drops: Dictionary = result.get("drops", {})
 		if not drops.is_empty():
 			_text(c, HEAD, "村里谢戏", Vector2(W * 0.5, y), 18, Color(0.9, 0.75, 0.5, a), true)
