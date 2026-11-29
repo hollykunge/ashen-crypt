@@ -216,6 +216,7 @@ var _cap_to := 1e9
 var _debug := false
 var _hp_override := 0  # 测试用：hp=999 打不死，看香尽收场
 var _foe_arg := ""  # 单独试玩：foe=vine 打藤祟
+var _hero := HERO  # hero=body_f_v3：换一套底身看（没画的装备显示光身）
 
 
 func _ready() -> void:
@@ -235,6 +236,8 @@ func _ready() -> void:
 			_hp_override = int(a.substr(3))
 		elif a.begins_with("foe="):
 			_foe_arg = a.substr(4)
+		elif a.begins_with("hero="):
+			_hero = a.substr(5)
 	luogu = Luogu.new()
 	add_child(luogu)
 	if _cap_dir != "":
@@ -245,7 +248,7 @@ func _ready() -> void:
 	density = get_viewport().get_final_transform().get_scale().x
 	_layout()
 	_build_nodes()
-	hero = PuppetHero.new(HERO)
+	hero = PuppetHero.new(_hero)
 	add_child(hero)
 	var style := "凤火"
 	boss = BOSSES.get(_foe_arg, BOSSES.shanxiao).duplicate(true)
@@ -270,7 +273,7 @@ func _ready() -> void:
 		lamps = max_lamps
 	var outfit := {}
 	for slot in ["armor", "gloves", "boots"]:
-		outfit[slot] = PuppetHero.ROOT + HERO + "/gear/%s/%s" % [slot, style]
+		outfit[slot] = PuppetHero.ROOT + _hero + "/gear/%s/%s" % [slot, style]
 	hero.wear(outfit)
 	hero.fit(HERO_HEIGHT / PuppetHero.SPRITE_HEIGHT, density)
 	hero.present()

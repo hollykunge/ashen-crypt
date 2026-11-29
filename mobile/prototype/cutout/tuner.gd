@@ -105,6 +105,9 @@ const SLIDERS := [
 ]
 
 var who := "piying"
+## 角色目录里有 tuner.json 时，动作列表和滑块表用它的（{"actions": [[id, 名字]…], "sliders": [同 SLIDERS 的行…]}）
+var actions: Array = ACTIONS
+var sliders: Array = SLIDERS
 var cfg: Dictionary
 var outfits: Array = []
 var outfit_i := 0
@@ -134,6 +137,11 @@ func _ready() -> void:
 		_selftest = args[2]
 	save_path = ProjectSettings.globalize_path(ROOT + who + "/rig.json")
 	cfg = JSON.parse_string(FileAccess.get_file_as_string(ROOT + who + "/rig.json"))
+	if FileAccess.file_exists(ROOT + who + "/tuner.json"):
+		var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + who + "/tuner.json"))
+		actions = t.get("actions", ACTIONS)
+		sliders = t.get("sliders", SLIDERS)
+		action = actions[0][0]
 	var demo: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + who + "/demo.json"))
 	outfits = demo.outfits
 	labels = demo.get("labels", outfits)
@@ -377,15 +385,16 @@ func _build_ui() -> void:
 	box.add_child(top)
 	var act := OptionButton.new()
 	_act_pick = act
-	for a in ACTIONS:
+	for a in actions:
 		act.add_item(a[1])
 	act.selected = 0
 	act.item_selected.connect(func(i):
-		action = ACTIONS[i][0]
+		action = actions[i][0]
 		_attack_t = 0.0
 		rig.play(action))
 	top.add_child(act)
-	if cfg.has("slots"):
+	# 按槽混搭要有整套装备目录（demo.json 里写目录名）；还没画装备的底身只有光身一套
+	if cfg.has("slots") and outfits.any(func(o): return o is String):
 		_build_slot_pickers(box)
 	else:
 		var out := OptionButton.new()
@@ -431,7 +440,7 @@ func _build_ui() -> void:
 	scroll.add_child(list)
 
 	var groups := {}
-	for row in SLIDERS:
+	for row in sliders:
 		var path: String = row[1]
 		if path.begins_with("parts/") and not cfg.parts.has(path.split("/")[1]):
 			continue
@@ -473,11 +482,13 @@ func _build_ui() -> void:
 		line.add_child(val)
 		s.value_changed.connect(func(v):
 			_set_value(path, v)
-			# 拖备战的滑块时预览自动切到备战，看得到效果
-			if path.begins_with("ready/") and action != "ready":
-				action = "ready"
-				_act_pick.select(ACTIONS.map(func(x): return x[0]).find("ready"))
-				rig.play("ready"))
+			# 拖哪个动作的滑块，预览就自动切到那个动作，看得到效果
+			var act_id := path.split("/")[0]
+			var ids: Array = actions.map(func(x): return x[0])
+			if act_id in ["ready", "walk", "run", "idle"] and act_id in ids and action != act_id:
+				action = act_id
+				_act_pick.select(ids.find(act_id))
+				rig.play(act_id))
 		_rows[path] = [s, val]
 	if cfg.has("attack"):
 		_build_attack_ui(list)
@@ -680,7 +691,7 @@ func _set_key_time(v: float) -> void:
 func _show_attack() -> void:
 	if action != "attack":
 		action = "attack"
-		_act_pick.select(ACTIONS.map(func(x): return x[0]).find("attack"))
+		_act_pick.select(actions.map(func(x): return x[0]).find("attack"))
 		_attack_t = 0.0
 		rig.play("attack")
 

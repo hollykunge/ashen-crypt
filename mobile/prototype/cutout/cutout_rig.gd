@@ -90,6 +90,7 @@ const SPRINGS := {
 	# 差一点就跳一大截，这层把跳变压平，脚也不会打滑
 	"leg_near_up": [2500.0, 1.0], "leg_near_lo": [2500.0, 1.0], "leg_far_up": [2500.0, 1.0], "leg_far_lo": [2500.0, 1.0],
 }
+const SHAFT_OVERLAP := 26.0  # 小腿剪口藏进靴筒上沿以下这么多像素，看不到切口
 const BLEND := 0.2  # 换动作时从上一个姿势过渡过去的秒数
 const SOFT_IK := 0.06  # 软 IK 从腿长的 94% 开始收
 
@@ -134,9 +135,10 @@ func setup(rig_path: String, outfit) -> void:
 
 func setup_dict(cfg: Dictionary, outfit) -> void:
 	reload_params(cfg)
+	_base_parts = rig.parts.duplicate(true)
+	_use_joints(outfit)
 	_build()
 	set_outfit(outfit)
-	_leg = _at("thigh", "end").length() + _at("shin", "sole").length()
 
 
 ## 只换动作参数（待机、走、跑、攻击、远侧明暗），不重建骨骼。调参面板拖滑块时用。
@@ -162,6 +164,10 @@ func reload_params(cfg: Dictionary) -> void:
 	_attack = rig.get("attack", ATTACK)
 	_strike_from = int(rig.get("attack_strike", 1))
 	_style = rig.get("style", "")
+	# 调参面板改了光身关节点：以新的为底，再叠上身上装备自己标的关节点
+	if not _base_parts.is_empty():
+		_base_parts = rig.parts.duplicate(true)
+		_use_joints(_outfit)
 	var k: float = rig.get("far_tint", FAR_TINT)
 	for part in _sprites:
 		for s in _sprites[part]:
@@ -331,6 +337,13 @@ func _build() -> void:
 ## 也可以是 {装备槽: 目录}（混搭：rig.json 的 slots 写每个槽管哪些部件，比如护甲用铁甲、裤子用皮甲）。
 ## 换装件的画布四周比光身件多留 margin 像素（各目录的 outfit.json），贴图时往左上挪回去。
 func set_outfit(outfit) -> void:
+	_outfit = outfit
+	# 这身装备的图标了自己的关节点（outfit.json 的 joints），跟光身不一样：关节挪过去，骨骼重搭
+	if _use_joints(outfit):
+		_bones.hips.free()
+		_bones.clear()
+		_sprites.clear()
+		_build()
 	for part in _sprites:
 		var dir := _dir_for(part, outfit)
 		var file: String = rig.parts[part].get("file", part)
@@ -371,17 +384,26 @@ func set_outfit(outfit) -> void:
 			if s.has_meta("cut"):
 				_cut(s, part, tex, m)
 
-	# 穿靴时只遮住靴筒包住的小腿下端。脱靴恢复整张小腿贴图。
+	# 小腿和脚靠脚踝铆钉相连。穿长靴时小腿下端的圆头会从靴筒底下戳出来，所以从靴筒上沿往下一点剪掉、藏进靴筒；
+	# 剪在哪按这一款靴筒实际画到多高算。脱靴恢复整张小腿贴图。
 	for side in ["near", "far"]:
 		var shaft := _leg_part("boot_shaft", side)
 		if not _has(shaft):
 			continue
 		var shin := _leg_part("shin", side)
 		var margin := _margin(_dir_for(shin, outfit), rig.parts[shin].get("file", shin))
+		var shaft_tex: Texture2D = _sprites[shaft][0].texture
+		var cut := 0.0
+		if shaft_tex != null:
+			var shaft_dir := _dir_for(shaft, outfit)
+			var top := shaft_tex.get_image().get_used_rect().position.y - _margin(shaft_dir, rig.parts[shaft].get("file", shaft))
+			cut = float(rig.parts[shin].pivot[1]) + top - float(rig.parts[shaft].pivot[1]) + SHAFT_OVERLAP
+		# 腿脚本来就靠脚踝铆钉相连：靴筒只是一圈脚踝环（上沿已经到脚踝圆头那里）时不剪，小腿的圆头和铆钉照常压在脚上
+		var keep_whole := cut >= float(rig.parts[shin].ankle[1]) - SHAFT_OVERLAP
 		for sprite in _sprites[shin]:
-			sprite.region_enabled = _sprites[shaft][0].texture != null
+			sprite.region_enabled = shaft_tex != null and not keep_whole
 			if sprite.region_enabled:
-				sprite.region_rect = Rect2(0, 0, sprite.texture.get_width(), rig.parts[shaft].shin_cut_y + margin)
+				sprite.region_rect = Rect2(0, 0, sprite.texture.get_width(), cut + margin)
 
 
 func _dir_for(part: String, outfit) -> String:
@@ -394,6 +416,27 @@ func _dir_for(part: String, outfit) -> String:
 
 
 static var _margins := {}
+var _base_parts := {}  # rig.json 里光身的部件和关节点
+var _outfit = ""
+
+
+## 铆钉压铆钉：每张装备图在 outfit.json 的 joints {图名: {关节: [x, y]}} 里记着自己画的关节铆钉中心
+## （不含 margin，跟 rig.json 同一套坐标；mark_joints.py 从人工标的点读出来）。穿上时用它代替光身的关节点，
+## 相连的两节就按两颗钉的中心对上。关节点变了返回 true（要重搭骨骼）。
+func _use_joints(outfit) -> bool:
+	if _base_parts.is_empty():
+		return false
+	var parts := _base_parts.duplicate(true)
+	for part in parts:
+		var dir := _dir_for(part, outfit)
+		_margin(dir)
+		var joints: Dictionary = _margins[dir].get("joints", {}).get(parts[part].get("file", part), {})
+		for key in joints:
+			parts[part][key] = joints[key]
+	var changed: bool = parts != rig.parts
+	rig.parts = parts
+	_leg = _at("thigh", "end").length() + _at("shin", "sole").length()
+	return changed
 
 
 ## outfit.json 的 files 可以给单张图另写 margin（凤冠的羽毛伸出头很多，头那张要留得比别的宽）
@@ -612,6 +655,8 @@ func walk_speed() -> float:
 
 ## 备战：呼吸更短更浅，胯跟着微微上下颠（脚下是活的，随时能动），剑尖跟着轻轻起伏
 func _pose_ready(t: float) -> Dictionary:
+	if rig.get("ready_calm", false):
+		return _pose_calm(t)
 	var breath := sin(t * TAU / 1.9)
 	var bounce := sin(t * TAU / 1.9 + 0.8)
 	var p := _ready_p.duplicate()
@@ -620,6 +665,20 @@ func _pose_ready(t: float) -> Dictionary:
 	p.hip += bounce * 0.006
 	p.arm_near_up += breath * 1.2
 	p.arm_far_up += breath * 1.5
+	return p
+
+
+## 柔美站姿（rig.json 写了 ready_calm）：不颠、不压低，慢慢呼吸，重心在两脚间轻轻挪，胯跟着带一点
+func _pose_calm(t: float) -> Dictionary:
+	var breath := sin(t * TAU / 3.2)
+	var sway := sin(t * TAU / 4.6)
+	var p := _ready_p.duplicate()
+	p.torso += breath * 0.8 - sway * 1.2
+	p.neck -= breath * 0.6
+	p.dx += sway * 0.012
+	p.hip += breath * 0.003
+	p.arm_near_up += breath * 0.8
+	p.arm_far_up += breath * 1.0
 	return p
 
 
@@ -653,7 +712,8 @@ func _pose_gait(t: float, g: Dictionary) -> Dictionary:
 	var p := _idle.duplicate()
 	p.merge({
 		# 头跟着身子往前探 head 那么多（占前倾的比例），其余由脖子往回收，眼睛还看着前方
-		"torso": g.lean + up * 1.5, "neck": g.lean * (g.head - 0.3),
+		# sway：每步躯干跟着胯左右摇（侧面看是前后摇），猫步走起来扭的那一下
+		"torso": g.lean + up * 1.5 + g.get("sway", 0.0) * sin(TAU * 2.0 * (ph - under) + 0.6), "neck": g.lean * (g.head - 0.3),
 		"hip": g.hip + g.bob * up, "dx": 0.0,
 		"foot_near_x": fn.x, "foot_near_y": fn.y, "foot_far_x": ff.x, "foot_far_y": ff.y,
 		"foot_near_heel": _gait_heel(ph, g), "foot_far_heel": _gait_heel(ph + 0.5, g),
@@ -1003,7 +1063,10 @@ func _apply(pose: Dictionary, dt: float) -> void:
 	var fwd: float = maxf(0.0, thigh_fwd.max())
 	var back: float = minf(0.0, thigh_fwd.min())
 	var drag: float = pose.get("drag", 0.0)
-	var flaps := {"skirt_front": minf(drag, -fwd - 4.0), "skirt_back": maxf(drag, -back + 4.0)}
+	# follow：裙片跟大腿转多少（1 是整片被大腿顶起来）。长而硬的前片整片翻起来像块板子，只跟一部分，腿从裙底伸出来
+	var follow_f: float = rig.parts.skirt_front.get("follow", 1.0) if _has("skirt_front") else 1.0
+	var follow_b: float = rig.parts.skirt_back.get("follow", 1.0) if _has("skirt_back") else 1.0
+	var flaps := {"skirt_front": minf(drag, -fwd * follow_f - 4.0), "skirt_back": maxf(drag, -back * follow_b + 4.0)}
 	for flap in flaps:
 		if not _bones.has(flap):
 			continue
