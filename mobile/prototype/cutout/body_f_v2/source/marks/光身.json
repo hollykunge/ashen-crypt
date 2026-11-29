@@ -1,0 +1,58 @@
+{
+ "torso": [
+  0,
+  0
+ ],
+ "head": [
+  0,
+  0
+ ],
+ "upper_arm_right": [
+  0,
+  0
+ ],
+ "upper_arm_left": [
+  0,
+  0
+ ],
+ "forearm_right": [
+  0,
+  0
+ ],
+ "forearm_left": [
+  0,
+  0
+ ],
+ "fist_right": [
+  0,
+  0
+ ],
+ "hand_left": [
+  0,
+  0
+ ],
+ "thigh_right": [
+  0,
+  0
+ ],
+ "thigh_left": [
+  0,
+  0
+ ],
+ "shin_right": [
+  0,
+  0
+ ],
+ "shin_left": [
+  0,
+  0
+ ],
+ "foot_right": [
+  42,
+  6
+ ],
+ "foot_left": [
+  39,
+  6
+ ]
+}

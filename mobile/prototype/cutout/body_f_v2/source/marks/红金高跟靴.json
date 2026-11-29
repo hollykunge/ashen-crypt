@@ -1,0 +1,18 @@
+{
+ "boots_foot_right": [
+  0,
+  13
+ ],
+ "boots_foot_left": [
+  0,
+  13
+ ],
+ "boots_shaft_right": [
+  13,
+  0
+ ],
+ "boots_shaft_left": [
+  12,
+  0
+ ]
+}

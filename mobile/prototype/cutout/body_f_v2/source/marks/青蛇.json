@@ -1,0 +1,50 @@
+{
+ "armor_torso": [
+  40,
+  40
+ ],
+ "armor_head": [
+  112,
+  61
+ ],
+ "gloves_forearm_right": [
+  10,
+  10
+ ],
+ "gloves_forearm_left": [
+  10,
+  10
+ ],
+ "boots_foot_right": [
+  107,
+  86
+ ],
+ "boots_foot_left": [
+  107,
+  86
+ ],
+ "armor_skirt_front": [
+  56,
+  15
+ ],
+ "armor_skirt_back": [
+  90,
+  11
+ ],
+ "armor_drape_1": [
+  32,
+  51
+ ],
+ "armor_drape_2": [
+  61,
+  42
+ ],
+ "boots_shaft_right": [
+  87,
+  154
+ ],
+ "boots_shaft_left": [
+  84,
+  153
+ ]
+}

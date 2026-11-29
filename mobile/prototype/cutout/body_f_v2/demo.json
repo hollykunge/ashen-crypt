@@ -1,14 +1,22 @@
 {
  "labels": [
-  "裸足 · 抬跟",
-  "凤火"
+  "红金高跟靴",
+  "凤火",
+  "青蛇"
  ],
  "outfits": [
-  "parts",
+  {
+   "boots": "gear/boots/红金高跟靴"
+  },
   {
    "armor": "gear/armor/凤火",
    "gloves": "gear/gloves/凤火",
    "boots": "gear/boots/凤火"
+  },
+  {
+   "armor": "gear/armor/青蛇",
+   "gloves": "gear/gloves/青蛇",
+   "boots": "gear/boots/青蛇"
   }
  ],
  "attack": "劈砍",

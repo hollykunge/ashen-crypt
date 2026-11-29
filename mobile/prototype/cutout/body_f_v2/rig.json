@@ -195,8 +195,7 @@
     65.58,
     -310.62
    ],
-   "equipment_only": true,
-   "shin_cut_y": 369
+   "equipment_only": true
   },
   "far_boot_shaft": {
    "file": "shaft_left",
@@ -204,31 +203,31 @@
     62.94,
     -304.56
    ],
-   "equipment_only": true,
-   "shin_cut_y": 362
+   "equipment_only": true
   },
   "skirt_front": {
    "file": "skirt_front",
    "pivot": [
-    180,
-    67
+    140,
+    34
    ],
    "at": [
-    150,
-    408
+    119,
+    383
    ],
    "equipment_only": true,
-   "scale": 0.75
+   "scale": 0.75,
+   "follow": 0.6
   },
   "skirt_back": {
    "file": "skirt_back",
    "pivot": [
-    190,
-    58
+    150,
+    20
    ],
    "at": [
-    48,
-    388
+    14,
+    356
    ],
    "equipment_only": true,
    "z": -7,
@@ -237,16 +236,16 @@
   "drape_1": {
    "file": "drape_1",
    "pivot": [
-    73,
-    61
+    33,
+    25
    ],
    "end": [
-    75,
-    272
+    35,
+    232
    ],
    "at": [
-    40,
-    150
+    8,
+    121
    ],
    "equipment_only": true,
    "scale": 0.8
@@ -254,8 +253,8 @@
   "drape_2": {
    "file": "drape_2",
    "pivot": [
-    98,
-    56
+    58,
+    17
    ],
    "equipment_only": true,
    "scale": 0.8
