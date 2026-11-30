@@ -4,12 +4,12 @@
  "parts": {
   "weapon": {
    "pivot": [
-    91,
-    68
+    91.0,
+    68.0
    ],
    "tip": [
-    448,
-    12
+    448.0,
+    12.0
    ],
    "scale": 1.2,
    "src": "res://prototype/cutout/piying/parts/weapon.png"
@@ -21,7 +21,8 @@
    ],
    "behind": true,
    "file": "head",
-   "tilt": 10
+   "tilt": 10.0,
+   "scale": 1.0
   },
   "torso": {
    "pivot": [
@@ -48,7 +49,8 @@
     168.0,
     330.0
    ],
-   "file": "torso"
+   "file": "torso",
+   "scale": 1.0
   },
   "upper_arm": {
    "pivot": [
@@ -59,7 +61,8 @@
     39.0,
     201.0
    ],
-   "file": "upper_arm_right"
+   "file": "upper_arm_right",
+   "scale": 1.0
   },
   "far_upper_arm": {
    "pivot": [
@@ -84,7 +87,11 @@
    "split": 171.0,
    "split_x": 32.0,
    "cleaned": true,
-   "file": "forearm_right"
+   "file": "forearm_right",
+   "scale": [
+    1.0,
+    1.0
+   ]
   },
   "far_forearm": {
    "pivot": [
@@ -106,7 +113,7 @@
     53.6,
     66.04
    ],
-   "grip_angle": 28,
+   "grip_angle": 28.0,
    "file": "fist_right"
   },
   "far_hand": {
@@ -125,7 +132,8 @@
     67.0,
     275.0
    ],
-   "file": "thigh_right"
+   "file": "thigh_right",
+   "scale": 1.0
   },
   "shin": {
    "pivot": [
@@ -140,7 +148,11 @@
     103.65,
     484.0
    ],
-   "file": "shin_right"
+   "file": "shin_right",
+   "scale": [
+    1.0,
+    1.0
+   ]
   },
   "foot": {
    "pivot": [
@@ -209,12 +221,12 @@
   "skirt_front": {
    "file": "skirt_front",
    "pivot": [
-    140,
-    34
+    140.0,
+    34.0
    ],
    "at": [
-    119,
-    383
+    119.0,
+    383.0
    ],
    "equipment_only": true,
    "scale": 0.75,
@@ -223,30 +235,30 @@
   "skirt_back": {
    "file": "skirt_back",
    "pivot": [
-    150,
-    20
+    150.0,
+    20.0
    ],
    "at": [
-    14,
-    356
+    14.0,
+    356.0
    ],
    "equipment_only": true,
-   "z": -7,
+   "z": -7.0,
    "scale": 0.85
   },
   "drape_1": {
    "file": "drape_1",
    "pivot": [
-    33,
-    25
+    33.0,
+    25.0
    ],
    "end": [
-    35,
-    232
+    35.0,
+    232.0
    ],
    "at": [
-    8,
-    121
+    8.0,
+    121.0
    ],
    "equipment_only": true,
    "scale": 0.8
@@ -254,64 +266,64 @@
   "drape_2": {
    "file": "drape_2",
    "pivot": [
-    58,
-    17
+    58.0,
+    17.0
    ],
    "equipment_only": true,
    "scale": 0.8
   }
  },
  "idle": {
-  "torso": 2,
-  "neck": 0,
-  "hip": 0.965,
+  "torso": 2.0,
+  "neck": 0.0,
+  "hip": 0.96,
   "dx": 0.0,
-  "foot_near_x": 0.13,
-  "foot_near_heel": 40,
-  "foot_far_x": -0.04,
-  "foot_far_heel": 0,
-  "arm_near_up": -6,
-  "arm_near_lo": 12,
-  "blade": 145,
+  "foot_near_x": 0.102,
+  "foot_near_heel": 0.0,
+  "foot_far_x": -0.098,
+  "foot_far_heel": 0.0,
+  "arm_near_up": -6.0,
+  "arm_near_lo": 12.0,
+  "blade": 145.0,
   "arm_far_up": -8.0,
   "arm_far_lo": 32.0
  },
  "ready": {
-  "torso": 2,
-  "neck": 0,
-  "hip": 0.965,
-  "dx": 0.0,
-  "foot_near_x": 0.13,
-  "foot_near_heel": 40,
-  "foot_far_x": -0.04,
-  "foot_far_heel": 0,
-  "arm_near_up": -6,
-  "arm_near_lo": 12,
-  "blade": 145,
+  "torso": -6.5,
+  "neck": 0.0,
+  "hip": 0.96,
+  "dx": -0.03,
+  "foot_near_x": 0.085,
+  "foot_near_heel": 0.0,
+  "foot_far_x": 0.012,
+  "foot_far_heel": 0.0,
+  "arm_near_up": -6.5,
+  "arm_near_lo": 16.5,
+  "blade": -3.5,
   "arm_far_up": -8.0,
   "arm_far_lo": 32.0
  },
  "walk": {
-  "lean": 0.0,
+  "lean": -4.5,
   "head": 0.0,
-  "period": 1.05,
-  "duty": 0.62,
-  "reach": 0.28,
+  "period": 1.417,
+  "duty": 0.536,
+  "reach": 0.326,
   "push": 0.24,
   "lift": 0.05,
   "knee": 0.06,
   "kick": 0.03,
   "hip": 0.93,
   "bob": 0.012,
-  "heel": 28.0,
-  "arm": 10,
+  "heel": 8.5,
+  "arm": 17.0,
   "elbow": 18.0,
   "pump": 0.0,
   "near_arm": 0.5,
-  "near_up": -4,
-  "near_lo": 14,
-  "near_blade": 145,
-  "sway": 3.0
+  "near_up": -4.0,
+  "near_lo": 32.0,
+  "near_blade": 145.0,
+  "sway": 1.0
  },
  "run": {
   "lean": 10.0,
@@ -325,7 +337,7 @@
   "hip": 0.86,
   "duty": 0.414,
   "period": 0.6,
-  "arm": 37,
+  "arm": 37.0,
   "elbow": 24.0,
   "pump": 12.0,
   "near_arm": 0.6,
@@ -342,18 +354,18 @@
    {}
   ],
   [
-   0.22,
+   0.21,
    {
     "torso": 1.0,
-    "neck": -1.0,
+    "neck": -10.0,
     "arm_near_up": 93.0,
     "arm_near_lo": 67.0,
     "blade": -8.0,
-    "arm_far_up": 31.0,
-    "arm_far_lo": 57.0,
-    "dx": -0.095,
+    "arm_far_up": 30.0,
+    "arm_far_lo": 56.5,
+    "dx": -0.2,
     "hip": 0.87,
-    "step": 0.0
+    "step": 0.415
    }
   ],
   [
@@ -453,7 +465,7 @@
  ],
  "far_tint": 0.77,
  "attack_wrist": 40.0,
- "attack_strike": 2,
+ "attack_strike": 2.0,
  "trail_color": [
   0.62,
   0.1,
