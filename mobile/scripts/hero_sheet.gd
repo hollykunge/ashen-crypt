@@ -35,13 +35,12 @@ func _rebuild(main) -> void:
 	live.clear()
 	_title("角色信息")
 	var person := profile.character()
-	var female: bool = person.get("gender") == "female"
 	var stem := String(person.get("day_stem", "geng"))
 	var element := WuXing.stem_element(stem)
 
 	var top: HBoxContainer = ui._hbox(12)
 	body.add_child(top)
-	var face: TextureRect = ui._image(SideArt.portrait(person.get("gender", "")))
+	var face: TextureRect = ui._image(SideArt.portrait(Roster.of(person)))
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.custom_minimum_size = Vector2(66, 86)
 	face.modulate = Roster.ELEMENT_TINTS[element].lerp(Color.WHITE, 0.67)
@@ -53,7 +52,7 @@ func _rebuild(main) -> void:
 	names.add_child(ui._label(profile.display_name(), 24, ui.INK))
 	var month: Dictionary = WuXing.BRANCHES.get(person.get("month_branch", ""), {})
 	var hour: Dictionary = WuXing.BRANCHES.get(person.get("hour_branch", ""), {})
-	names.add_child(_text("%s · %s · %s · %s月 %s时" % ["男" if not female else "女", Gear.fate_caption(stem),
+	names.add_child(_text("%s · %s · %s · %s月 %s时" % [Roster.name_of(Roster.of(person)), Gear.fate_caption(stem),
 		String(profile.origin().get("name", "")), month.get("name", ""), hour.get("name", "")], 13, ui.GOLD))
 	names.add_child(_text("%s · 第 %d 层" % [profile.realm().name, profile.layer()], 13, ui.MUTED))
 

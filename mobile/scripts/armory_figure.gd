@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func display(config: Dictionary, person: Dictionary, form: String, preview := false) -> void:
-	actor.dress(Appearance.build(config.get("entries", {}), config.get("patterns", {}), form, person.get("gender", "")))
+	actor.dress(Appearance.build(config.get("entries", {}), config.get("patterns", {}), form, Roster.of(person)))
 	actor.present_outfit()
 	stature = 1.0
 	trying_label.visible = preview
@@ -40,8 +40,8 @@ func _draw() -> void:
 	var height := minf(size.x * 2.0, size.y * 0.89 * stature)
 	var feet_x := size.x * 0.45
 	var feet_y := size.y * 0.90
-	if actor.puppet.who in ["piying", "body_f_v2"]:
-		# 男女主都握刀客那把刀，备战架势的刀伸向右上方，按人和刀的合计宽度取景。
+	if actor.puppet.who.begins_with("body_f"):
+		# 女神握的那把刀，备战架势的刀伸向右上方，按人和刀的合计宽度取景。
 		height = minf(height, size.x * 1.10)
 		feet_x = size.x * 0.30
 		feet_y = size.y * 0.90

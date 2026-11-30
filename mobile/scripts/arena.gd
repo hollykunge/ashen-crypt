@@ -72,7 +72,6 @@ var look: Dictionary = Appearance.bare():
 		if cutout != null:
 			cutout.dress(look)
 var cutout: CutoutHero
-var retinue: CutoutHero
 # 打击反馈：震屏、闪白、顿感都只影响画面，不碰结算。
 # shake 是「创伤值」0~1：每次打击往上加，按秒线性回落；画面位移按它的 1.5 次方算，
 # 小打小闹几乎不抖，连续重击才明显。抖动偏向打击方向（shake_dir），另有一下沿打击方向的镜头冲击（kick）。
@@ -185,13 +184,6 @@ func _process(delta: float) -> void:
 		return
 	ash_time = fposmod(ash_time + delta, 120.0)
 	if run != null:
-		if run.companions > 0 and retinue == null:
-			retinue = CutoutHero.new()
-			add_child(retinue)
-			retinue.dress(Appearance.bare())
-		elif run.companions == 0 and retinue != null:
-			retinue.queue_free()
-			retinue = null
 		snow_drift = fposmod(snow_drift + delta * (0.39 if run.advancing or layer_travel else 0.06), 4.0)
 	_drain_pulses()
 	_track_camera(delta)
@@ -525,7 +517,6 @@ func _draw() -> void:
 	_draw_drops()
 	for fallen in run.fallen_enemies:
 		_draw_fallen_enemy(fallen)
-	_draw_retinue()
 
 	var actors: Array[Dictionary] = []
 	for enemy in run.enemies:
@@ -574,7 +565,7 @@ func _draw_cut_in() -> void:
 	var elapsed := CUT_IN_TIME - cut_in_left
 	var alpha := minf(elapsed / 0.05, 1.0) * minf(cut_in_left / 0.17, 1.0)
 	var wide := size.x >= size.y * 1.17
-	var portrait: Texture2D = SideArt.portrait(look.get("gender", ""))
+	var portrait: Texture2D = SideArt.portrait(look.get("goddess", ""))
 	var width := minf(size.x * 0.20, 260.0) if wide else size.x * 0.24
 	var height := width * portrait.get_height() / portrait.get_width()
 	var x := 18.0 - 24.0 * (1.0 - alpha)
@@ -797,25 +788,6 @@ func _draw_hero_aura(rig: Rig) -> void:
 	Figure.hands(self, rig, look)
 	Figure.dust(self, rig, look, ash_time)
 	_world_transform()
-
-# 官宦随侍按战斗数值绘制，共用一套刀客模型和动作。
-func _draw_retinue() -> void:
-	if retinue == null:
-		return
-	var spread := route_view and size.x >= size.y * 1.17
-	var running := run.advancing or layer_travel
-	var facing := -1.0 if run.step_direction.x < -0.15 else 1.0
-	var motion := &"attack" if not running and run.companion_left >= 0.65 else &""
-	var phase := lerpf(0.48, 1.0, clampf((0.75 - run.companion_left) / 0.10, 0.0, 1.0))
-	var stride := run.stride * _step_vector().length() * scale_to_screen
-	retinue.fit(scale_to_screen * actor_zoom * 0.9, get_viewport().get_final_transform().get_scale().x)
-	retinue.drive(motion, phase, stride, running, [0.48])
-	for index in range(run.companions):
-		var offset := Vector2(56.0 + index * 44.0, 9.0 - index * 14.0) if spread else Vector2(42.0 + index * 28.0, 2.0 - index * 2.0)
-		var point := _floor(run.position) - offset
-		_shadow(point, Vector2(17, 3) * actor_zoom, Color("#0c090ab8"))
-		retinue.draw(self, world_offset + jitter + point * scale_to_screen, facing, Color("#929896e0"))
-		_world_transform()
 
 func _draw_enemy(enemy: Dictionary) -> void:
 	var point := _floor(enemy.pos)

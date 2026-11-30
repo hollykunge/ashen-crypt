@@ -11,7 +11,7 @@ var _density := 1.0
 var _canvas: CanvasItem
 
 func dress(look: Dictionary) -> void:
-	var who := GearStyles.who_for(look.get("gender", ""))
+	var who := GearStyles.hero_body()
 	if puppet == null or puppet.who != who:
 		if puppet != null:
 			remove_child(puppet)

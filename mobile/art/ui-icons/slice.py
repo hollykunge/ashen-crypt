@@ -92,10 +92,10 @@ def pack_rig(key):
 def pack(key):
     group, name = key.split("/")
     if group == "piying":
-        pack_rig(key)
+        return  # 男主皮影刀客已删除，游戏角色只剩五位女神
     elif group == "title":
         if name == "hero":
-            save(source(key), ART / "v4/title-hero.png", (1400, 1700))
+            return  # 男主标题立绘已删除
         else:
             path = "title.webp" if name == "wide" else "title-tall.webp"
             Image.open(SOURCE / (key + ".png")).convert("RGB").save(ART / "v4" / path, quality=94)

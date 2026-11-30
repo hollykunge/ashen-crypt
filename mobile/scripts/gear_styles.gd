@@ -6,15 +6,16 @@ extends RefCounted
 ##   {"greaves": ["青布绑腿", "鱼鳞护腿"], "boots": ["云头靴"]}
 ## 款式名为空、或这个角色没画这一款，就不换图，露出角色本来的样子。
 
+const Roster = preload("res://scripts/roster.gd")
 const ROOT := "res://prototype/cutout/"
 const SLOTS := ["armor", "gloves", "greaves", "boots"]
 
 static var _catalogs := {}
 
 
-## 男女主各用哪套皮影
-static func who_for(gender: String) -> String:
-	return "body_f_v2" if gender == "female" else "piying"
+## 五位女神共用的皮影底身
+static func hero_body() -> String:
+	return Roster.BODY
 
 
 ## 这个角色每个槽画了哪些款式：{槽: [款式名, ...]}

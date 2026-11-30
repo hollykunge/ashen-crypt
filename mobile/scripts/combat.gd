@@ -127,8 +127,6 @@ var serial_counter := 0
 var player_slow := 0.0
 var gear := {}
 var shield := 0.0
-var companions := 0
-var companion_left := 0.75
 var recovery_left := 1.0
 var hits := 0
 var damage_taken := 0
@@ -199,7 +197,6 @@ func reset(layer: int, bonuses: Dictionary, form: String, boss_fight: bool = fal
 	strike_contacts.clear()
 	combo_hits = 0
 	combo_left = 0.0
-	companion_left = 0.75
 	recovery_left = 1.0
 	hits = 0
 	damage_taken = 0
@@ -248,7 +245,6 @@ func _apply_equipment(bonuses: Dictionary, form: String) -> void:
 	max_hp = maxi(1, roundi((float(PLAYER.hp) + _stat("hp")) * _stat("hp_multiplier", 1.0)))
 	max_mana = MAX_MANA + _stat("mana")
 	mana_recovery = 10.0 + _stat("regen")
-	companions = int(gear.get("companions", 0))
 
 const BUSY_MOTIONS := [&"attack", &"skill", &"cleave", &"tactic", &"retreat"]
 
@@ -733,8 +729,6 @@ func _damage_enemy(enemy: Dictionary, damage: int, force: float, critical: bool 
 				enemy.slow = maxf(enemy.slow, 0.45 + (_stat("chill") + _stat("pressure") + _stat("slow_power")) / 100.0)
 			_trigger_hit(enemy, force, critical)
 			_clash(enemy)
-			if challenging:
-				_companion_strike(enemy)
 		if alive:
 			return true
 	if enemy.hp > 0:
@@ -985,17 +979,6 @@ func _tick_bonus(delta: float) -> void:
 			_trigger("再生中时")
 		if mana < max_mana:
 			_trigger("回蓝时")
-	companion_left = maxf(0.0, companion_left - delta)
-	if not challenging and companions > 0:
-		_companion_strike(_nearest_enemy())
-
-func _companion_strike(target: Dictionary) -> void:
-	if companions == 0 or companion_left > 0.0 or target.is_empty() or target.hp <= 0:
-		return
-	companion_left = 0.75
-	var damage := roundi(float(hero.damage) * Gear.Origins.COMPANION_DPS_RATIO * companions * 0.75 / float(hero.interval))
-	_ring(target.pos, Color("#b0d193"), 32.0)
-	_damage_enemy(target, damage, 0.0, false, true)
 
 func _trigger_hit(enemy: Dictionary, force: float, critical: bool) -> void:
 	hits += 1

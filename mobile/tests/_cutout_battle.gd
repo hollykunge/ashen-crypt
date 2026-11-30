@@ -33,12 +33,6 @@ func _start() -> void:
 	_press(game, "进入游戏")
 	_press(game, "创建角色")
 	_press(game, "入山")
-	# 环境变量 GENDER=female：把刚建的角色改成女主角（存档和场上的外观一起改）
-	if OS.get_environment("GENDER") == "female":
-		game.profile.state.character.gender = "female"
-		var her: Dictionary = game.field.look.duplicate()
-		her.gender = "female"
-		game.field.look = her
 	# 环境变量 STYLES=armor=凤火,boots=凤火：场上外观穿这几款（只改样子，看装备图在游戏里清不清楚）
 	if OS.get_environment("STYLES") != "":
 		var look: Dictionary = game.field.look.duplicate()

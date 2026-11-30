@@ -11,6 +11,7 @@ const Realm = preload("res://scripts/rules/realm.gd")
 const Places = preload("res://scripts/rules/places.gd")
 const Pigments = preload("res://scripts/pigments.gd")
 const Loadout = preload("res://scripts/loadout.gd")
+const Roster = preload("res://scripts/roster.gd")
 
 const SAVE_PATH := "user://forge-profile.json"
 const VERSION := Realm.SAVE_VERSION
@@ -198,10 +199,9 @@ func display_name() -> String:
 	var title := String(person.get("name", "")).strip_edges()
 	if not title.is_empty():
 		return title
-	var stem := String(person.get("day_stem", ""))
-	if stem.is_empty():
+	if String(person.get("day_stem", "")).is_empty():
 		return ""
-	return ling_caption(stem) + ("仙子" if person.get("gender") == "female" else "道人")
+	return Roster.name_of(Roster.of(person))
 
 static func clean_name(title: String) -> String:
 	return title.replace("\n", "").replace("\r", "").replace("\t", "").strip_edges().left(NAME_LIMIT)
@@ -280,7 +280,7 @@ func hour_talent() -> Dictionary:
 func create_character(draft: Dictionary) -> bool:
 	if has_character():
 		return false
-	var person := Realm.new_profile(draft.gender, draft.day_stem, draft.month_branch, draft.hour_branch, draft.origin)
+	var person := Realm.new_profile(draft.goddess, draft.day_stem, draft.month_branch, draft.hour_branch, draft.origin)
 	if person.is_empty():
 		return false
 	var title := clean_name(String(draft.get("name", "")))
@@ -477,7 +477,7 @@ func aid_layer() -> bool:
 	var gift := Places.relief_gift(left)
 	if Materials.MATERIALS.has(gift):
 		next.materials[gift] = mini(999999, int(next.materials.get(gift, 0)) + 1)
-	# 下一层的减益豁免与随侍士气。
+	# 下一层的减益豁免。
 	next["relief_layer"] = left + 1
 	if rule_unlocked("no_aid"):
 		_apply_rule(next, "no_aid", left)
@@ -543,7 +543,7 @@ func equipped(slot: String) -> String:
 func items() -> Array:
 	return state.items.values()
 
-# 求值用的角色上下文：角色本身，加上行善换来的那一层减益豁免与随侍士气。
+# 求值用的角色上下文：角色本身，加上行善换来的那一层减益豁免。
 func person_context() -> Dictionary:
 	var person := character().duplicate()
 	if relief_pending():

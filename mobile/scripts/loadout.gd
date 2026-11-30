@@ -188,10 +188,6 @@ static func bonuses(loadout: Dictionary, person: Dictionary, layer: int) -> Dict
 	stats.hp_multiplier *= 1.0 + float(talent.get("hp_bonus", 0.0))
 	stats.material_drop_multiplier = (1.0 + float(talent.get("material_drop_bonus", 0.0))) * float(
 		Origins.ORIGINS.get(person.get("origin", ""), {}).get("material_drop_multiplier", 1.0))
-	if person.get("origin", "") == "official":
-		stats.companions = Origins.companions(person.day_stem, layer, bool(person.get("relief", false)))
-		if stats.companions == 0:
-			stats.attack_multiplier *= Origins.LONE_BONUS
 	if patterns.has("chunyang"):
 		stats.crit_damage = float(stats.get("crit_damage", 0.0)) + 100.0 * float(Rules.PATTERNS.chunyang.crit_damage_bonus)
 	if patterns.has("chunyin"):

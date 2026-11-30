@@ -2,7 +2,7 @@
 
 把 AI 出的拆件图切成单个部件，并检查能不能跟光身版对上。
 
-    cd piying   # 在角色目录里运行
+    cd body_f_v3   # 在角色目录里运行
     python3 ../cut.py source/parts.png parts --names head,torso,upper_arm,forearm,thigh,shin
     python3 ../cut.py source/armor-1.png armor-1 --like parts --may-grow torso   # 切护甲版，逐件对齐到光身版
                                                     # --may-grow：提示词里允许伸出轮廓的件（护肩那件）

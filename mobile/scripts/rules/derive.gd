@@ -98,8 +98,7 @@ static func derive(item: Dictionary, forge_level: int,
 		"yin_yang": y, "purity": purity, "budget": budget, "jingyu": environment.jingyu,
 		"q": environment.q, "shi": s, "f": f}, true)
 	if result.name.is_empty():
-		result.name = _name(item, slot, weights, dominant, purity, y, chain, zhou, clash, triggers,
-			character.get("gender", "") == "female")
+		result.name = _name(item, slot, weights, dominant, purity, y, chain, zhou, clash, triggers)
 	return result
 
 static func _charge(item: Dictionary) -> Dictionary:
@@ -286,7 +285,7 @@ static func _stats(slot: String, weights: Dictionary, y: float, scaled_budget: f
 	return stats
 
 static func _name(item: Dictionary, slot: String, weights: Dictionary, dominant: String, purity: float,
-		y: float, chain: int, zhou: bool, clash: Dictionary, triggers: Array[Dictionary], _female := false) -> String:
+		y: float, chain: int, zhou: bool, clash: Dictionary, triggers: Array[Dictionary]) -> String:
 	var parts := Forge.NAME_PARTS
 	var form: String = parts.slots[slot]
 	if slot == "weapon":

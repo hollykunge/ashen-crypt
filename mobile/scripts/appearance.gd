@@ -34,10 +34,10 @@ static func amount_of(entry: Dictionary) -> float:
 	return clampf(float(entry.get("budget", 0.0)) / FULL_BUDGET, 0.0, 1.0)
 
 # 由当前装备推出一份外观描述。entries 为 Gear.loadout().entries，patterns 为同一次推导的格局。
-static func build(entries: Dictionary, patterns: Dictionary, weapon_form: String, gender: String = "") -> Dictionary:
+static func build(entries: Dictionary, patterns: Dictionary, weapon_form: String, goddess: String = "") -> Dictionary:
 	var look := {
 		"form": weapon_form,
-		"gender": gender, "armed": entries.has("weapon"),
+		"goddess": goddess, "armed": entries.has("weapon"),
 		"dressed": false,
 		"pieces": {},
 		"polarity": 0.0,

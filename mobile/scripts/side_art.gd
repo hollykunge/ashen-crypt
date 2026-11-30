@@ -3,8 +3,7 @@ extends RefCounted
 const Places = preload("res://scripts/rules/places.gd")
 const SNOW_PASS = preload("res://art/piying/stage/river-scroll.webp")
 # UI portraits share the dyed-leather cutouts.
-const PORTRAIT := preload("res://art/ui-icons/portrait.png")
-const PORTRAIT_FEMALE := preload("res://art/ui-icons/portrait-female.png")
+const PORTRAIT := preload("res://art/ui-icons/portrait-female.png")
 const CELL := Vector2(96, 96)
 const PIVOT := Vector2(47, 89)
 const FLOOR := 0.76
@@ -85,6 +84,6 @@ static func pixels(texture: Texture2D) -> Image:
 	return image
 
 
-## 按性别取主角头像（角色存档里的 gender，"female" 以外都按男）
-static func portrait(gender: String) -> Texture2D:
-	return PORTRAIT_FEMALE if gender == "female" else PORTRAIT
+## 主角头像。五位女神现在共用一张，以后按女神分开画
+static func portrait(_goddess := "") -> Texture2D:
+	return PORTRAIT

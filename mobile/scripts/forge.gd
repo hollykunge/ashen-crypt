@@ -239,7 +239,7 @@ func _build_inputs() -> void:
 
 func _select_tab(show_gear: bool) -> void:
 	inventory = show_gear
-	ui.portrait_back(back, str(profile.character().get("gender", "")))
+	ui.portrait_back(back)
 	pending = false
 	notice_panel.hide()
 	smith_body.visible = not inventory
@@ -350,7 +350,7 @@ func _refresh() -> void:
 		process_buttons[id].set_pressed_no_signal(draft.process.has(id))
 	forms.visible = draft.slot == "weapon"
 	forms.text = "兵器 · " + str(Rules.NAME_PARTS.weapons[draft.weapon_form])
-	var who := GearStyles.who_for(profile.character().get("gender", ""))
+	var who := GearStyles.hero_body()
 	var styles: Array = GearStyles.names(who, draft.slot) if draft.slot in Gear.ARMOR_TYPE_SLOTS else []
 	types.visible = not styles.is_empty()
 	if types.visible:

@@ -28,7 +28,7 @@ var _last_phase := 0.0
 var who := ""
 
 
-func _init(character := "piying") -> void:
+func _init(character := "body_f_v3") -> void:
 	who = character
 	viewport.transparent_bg = true
 	viewport.disable_3d = true

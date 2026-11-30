@@ -44,12 +44,12 @@ func _play(game) -> bool:
 	_check(_count_text(game.roster_page, "创建角色") == Gear.MAX_CHARACTERS, "没有存档时三个角色位都是空的")
 	if not _check(_press(game, "创建角色") and game.state == &"selection" and game.active_slot == 0, "空位进入创角"):
 		return false
-	_press(game, "性别")
-	_check(_press(game, "女"), "性别页可更换角色")
+	_press(game, "女神")
+	_check(_press(game, "女娲 · 人首蛇身，补天造人") and game.selection.draft.goddess == "nuwa", "女神页可选女娲")
 	_press(game, "日干")
-	_check(_press(game, "甲\n阳木") and game.selection.portrait.texture == game.SideArt.PORTRAIT_FEMALE
+	_check(_press(game, "甲\n阳木") and game.selection.portrait.texture == game.SideArt.PORTRAIT
 		and game.selection.portrait.modulate == game.Roster.ELEMENT_TINTS.mu.lerp(Color.WHITE, 0.67),
-		"甲木女性显示对应立绘和五行色")
+		"甲木显示女神立绘和五行色")
 	var pane: Rect2 = game.selection.page_area.get_global_rect()
 	game.selection._swipe_event(-1, pane.get_center() + Vector2(55, 0), true)
 	game.selection._swipe_event(-1, pane.get_center() - Vector2(55, 0), false)
@@ -366,7 +366,7 @@ func _test_migration() -> bool:
 	profile.load_profile()
 	_check(profile.stock("geng") == 7 and profile.stock("dragon_bone") == 7
 		and profile.stock("bing") == 4, "重复读取不会二次返还")
-	if not _check(profile.create_character({"gender": "male", "day_stem": "geng", "month_branch": "mao",
+	if not _check(profile.create_character({"goddess": "xuannv", "day_stem": "geng", "month_branch": "mao",
 			"hour_branch": "si", "origin": "pauper"}), "迁移后可以继续创角"):
 		return false
 	var steam := Gear.new_draft()

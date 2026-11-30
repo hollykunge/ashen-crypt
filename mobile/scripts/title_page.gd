@@ -3,7 +3,7 @@ extends Control
 signal start_requested
 var ui
 var ledge := TextureRect.new()
-var hero := TextureRect.new()
+var hero := Control.new()  # 主角立绘的位置；女神的标题立绘还没画，先空着，石台照这个框摆
 var title: Label
 var enter: Button
 var hint: Label
@@ -15,9 +15,6 @@ func build(main) -> void:
 	ledge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ledge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ledge)
-	hero.texture = preload("res://art/piying/v4/title-hero.png")
-	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero)
 	title = ui._label("吾行", 96, Color("#ffdc92"))
@@ -64,9 +61,7 @@ func _layout() -> void:
 	hero.position = Vector2(left, top).round()
 	hero.size = Vector2(size.x - left, maxf(1, size.y * 0.93 - top)).round()
 
-	var native := hero.texture.get_size()
-	var art := native * minf(hero.size.x / native.x, hero.size.y / native.y)
-	var foot := hero.position + (hero.size + Vector2(0, art.y)) * 0.5
+	var foot := hero.position + Vector2(hero.size.x * 0.5, hero.size.y)
 	var width := size.x * (0.60 if wide else 0.94)
 	ledge.size = (ledge.texture.get_size() * (width / ledge.texture.get_width())).round()
 	ledge.position = (foot - ledge.size * Vector2(0.55, 0.52)).round()

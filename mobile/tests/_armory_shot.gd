@@ -23,9 +23,6 @@ func _start() -> void:
 	_press(game, "进入游戏")
 	_press(game, "创建角色")
 	_press(game, "入山")
-	# 环境变量 GENDER=female：看女主角试穿
-	if OS.get_environment("GENDER") == "female":
-		game.profile.state.character.gender = "female"
 
 func _process(_delta: float) -> bool:
 	frame += 1

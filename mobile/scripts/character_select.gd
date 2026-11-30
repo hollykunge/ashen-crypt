@@ -121,14 +121,13 @@ func _person_card(slot: int, profile) -> void:
 	if wide:
 		row.add_child(identity)
 	var person: Dictionary = profile.character()
-	var female: bool = person.get("gender") == "female"
 	var stem := String(person.get("day_stem", "geng"))
 	var element := WuXing.stem_element(stem)
 	# 头像垫一圈镂空皮饰。
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(54, 74) if wide else Vector2(64, 90)
 	identity.add_child(holder)
-	var face: TextureRect = ui._image(SideArt.portrait(person.get("gender", "")))
+	var face: TextureRect = ui._image(SideArt.portrait(Roster.of(person)))
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	holder.add_child(face)
@@ -146,7 +145,7 @@ func _person_card(slot: int, profile) -> void:
 	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.add_child(seal)
 	# 卡片窄，信息拆成几行短句，不折行（太长就截断）
-	facts.add_child(_fact("%s · %s · %s" % ["女" if female else "男", Gear.fate_caption(stem),
+	facts.add_child(_fact("%s · %s · %s" % [Roster.name_of(Roster.of(person)), Gear.fate_caption(stem),
 		String(profile.origin().get("name", ""))], ui.GOLD))
 	facts.add_child(_fact("%s · 第 %d 层" % [profile.realm().name, profile.layer()], ui.MUTED))
 	var seen: float = profile.last_seen()

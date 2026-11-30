@@ -104,7 +104,7 @@ const SLIDERS := [
 	["备战", "ready/arm_far_lo", "空手屈肘", 0.0, 120.0, "远侧空手的肘弯多少"],
 ]
 
-var who := "piying"
+var who := "body_f_v3"
 ## 角色目录里有 tuner.json 时，动作列表和滑块表用它的（{"actions": [[id, 名字]…], "sliders": [同 SLIDERS 的行…]}）
 var actions: Array = ACTIONS
 var sliders: Array = SLIDERS

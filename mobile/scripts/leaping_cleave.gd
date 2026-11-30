@@ -24,7 +24,7 @@ const KEYS := [
 ]
 
 static func supports(look: Dictionary) -> bool:
-	return look.get("gender") == "male" and look.get("armed",false) and look.get("form") == "sword"
+	return look.get("armed",false) and look.get("form") == "sword"
 
 static func pose(phase: float) -> Dictionary:
 	var i := clampi(TIMES.bsearch(phase,false)-1,0,TIMES.size()-2)

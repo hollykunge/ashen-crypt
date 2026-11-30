@@ -16,7 +16,7 @@ func _ready() -> void:
 	selected = forge.draft.weapon_form
 	mouse_filter = MOUSE_FILTER_STOP
 	back = ui._icon_button(&"back", "返回锻造", false, Vector2(44, 44))
-	ui.portrait_back(back, str(forge.profile.character().get("gender", "")))
+	ui.portrait_back(back)
 	back.pressed.connect(_finish.bind(false))
 	add_child(back)
 	back.position = Vector2(8, 5)

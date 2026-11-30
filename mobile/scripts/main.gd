@@ -68,7 +68,6 @@ var camp: TextureRect
 var battle_shade: TextureRect
 var battle_identity: HBoxContainer
 var battle_portrait: TextureRect
-var retinue_faces: HBoxContainer
 var selection: CharacterPage
 var title_page: TitlePage
 var roster_page: CharacterSelect
@@ -378,15 +377,6 @@ func _build_battle() -> void:
 	vitals.add_child(mana_value)
 	mana_meter = _meter(Color("#79a7a6"), 5)
 	vitals.add_child(mana_meter)
-	retinue_faces = _hbox(4)
-	portrait_row.add_child(retinue_faces)
-	for index in range(3):
-		var face := _image(SideArt.PORTRAIT)
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		face.custom_minimum_size = Vector2(40.0, 56.0)
-		face.modulate = Color("#b7c3c5")
-		retinue_faces.add_child(face)
-	_update_retinue()
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud.add_child(gap)
@@ -445,13 +435,6 @@ func _announce(title: String, sub := "") -> void:
 	banner_fade.tween_interval(1.3)
 	banner_fade.tween_property(banner, "modulate:a", 0.0, 0.6)
 	banner_fade.tween_callback(banner.hide)
-
-func _update_retinue() -> void:
-	var wide := size.x >= size.y * 1.17
-	retinue_faces.visible = wide and run.companions > 0
-	retinue_faces.accessibility_name = "随侍 %d 人" % run.companions
-	for i in range(retinue_faces.get_child_count()):
-		retinue_faces.get_child(i).visible = i < run.companions
 
 func _hud_card(parent: Node, padding: int, opacity := 0.94) -> VBoxContainer:
 	var card := PanelContainer.new()
@@ -800,7 +783,7 @@ func _start_encounter(challenge: bool, continuous_route := false) -> void:
 	var person := profile.character()
 	var weapon := profile.item(profile.equipped("weapon"))
 	var element := Gear.WuXing.stem_element(person.day_stem)
-	battle_portrait.texture = SideArt.portrait(person.get("gender", ""))
+	battle_portrait.texture = SideArt.portrait(Roster.of(person))
 	hero_face.texture = battle_portrait.texture
 	hero_face.modulate = Roster.ELEMENT_TINTS[element].lerp(Color.WHITE, 0.67)
 	field.hero_element = element
@@ -813,7 +796,7 @@ func _start_encounter(challenge: bool, continuous_route := false) -> void:
 		outfit = profile.loadout({}, true, ling)
 	var bonuses := Gear.Loadout.bonuses(outfit, profile.person_context(), profile.layer())
 	# 五个槽位的五行与阴阳同时决定数值和外观：换一件装备，场上的人就跟着换一身。
-	field.look = Appearance.build(outfit.entries, outfit.patterns, form, person.get("gender", ""))
+	field.look = Appearance.build(outfit.entries, outfit.patterns, form, Roster.of(person))
 	run.trail_color = field.look.trail
 	run.leaping_cleave = run.Cleave.supports(field.look)
 	run.hit_element = String(field.look.pieces.get("weapon", {}).get("element", ""))
@@ -839,7 +822,6 @@ func _start_encounter(challenge: bool, continuous_route := false) -> void:
 	# 连战开场报层数和地名；单场冲层一上来就是层主，由层主登场那一下报。
 	if challenge and run.continuous:
 		_announce("第 %d 层" % profile.layer(), String(profile.place().get("name", "")))
-	_update_retinue()
 	stop_route_button.visible = challenge and run.continuous
 	# 战场上不摆装备条：看装备、换装备走左下角的「行装」。格子照样建着、照样更新（测试和行装页的读数要用）
 	gear_card.visible = false
@@ -968,7 +950,7 @@ func _accept_edict() -> void:
 	battle.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	tribulation_notice.present(profile, tribulation)
 
-# 驻留行善：层数不前进，换回复、材料、下一层的减益豁免与随侍士气。
+# 驻留行善：层数不前进，换回复、材料、下一层的减益豁免。
 func _aid_place() -> void:
 	var place := profile.place()
 	if not profile.aid_layer():
@@ -1139,7 +1121,6 @@ func _adapt_safe_area() -> void:
 	farm_actions.custom_minimum_size.x = minf(320.0, size.x * 0.30) if wide else 0.0
 	skill_row.custom_minimum_size.x = minf(355.0, size.x * 0.33) if wide else minf(size.x * 0.72, 270.0)
 	battle_portrait.custom_minimum_size.x = 58.0 if wide else 43.0
-	_update_retinue()
 	selection.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
 	selection.custom_minimum_size.x = minf(620.0, size.x * 0.65) if wide else 0.0
 	_fit_forge()
@@ -1214,9 +1195,9 @@ func _add_action(row: HBoxContainer, action: StringName, title: String, primary:
 		_fill(sweep)
 		cooldown_sweeps[action] = sweep
 
-func portrait_back(button: Button, gender: String) -> void:
+func portrait_back(button: Button) -> void:
 	var glyph: Gothic.Glyph = button.get_node("Glyph")
-	glyph.art = SideArt.portrait(gender)
+	glyph.art = SideArt.portrait()
 	glyph.offset_left = -26
 	glyph.offset_top = -26
 	glyph.offset_right = 26

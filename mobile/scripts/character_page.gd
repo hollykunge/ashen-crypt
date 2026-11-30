@@ -10,7 +10,7 @@ const WuXing = preload("res://scripts/rules/wuxing.gd")
 const SideArt = preload("res://scripts/side_art.gd")
 const GOOD := Color("#acc894")
 const BAD := Color("#ff9a79")
-const PAGES := ["性别", "日干", "月令", "时辰", "出身"]
+const PAGES := ["女神", "日干", "月令", "时辰", "出身"]
 const TALENTS := [
 	["炉温 +1", "初始炉温提高一档"], ["投料格 +1", "初始投料格多一格"],
 	["硬木护甲", "开局得到一件硬木护甲"], ["材料 +10%", "材料掉落概率提高 10%"],
@@ -20,21 +20,16 @@ const TALENTS := [
 	["生命 +10%", "初始生命提高 10%"], ["开局可轮转", "解锁五行轮转，沿相生换行"]
 ]
 const ORIGIN_NOTES := {
-	"official": ["随侍随本层地气增减 · 每境界可领俸禄", "攻击 −30%、生命 −10% · 财气之层孤身"],
+	"official": ["每境界可领俸禄", "攻击 −30%、生命 −10%"],
 	"merchant": ["开局拥有 2000 灵砂", "生命 −10% · 材料掉落 −25%"],
 	"commoner": ["生命 +20% · 身强度收敛，更易成均衡、太极", "攻击 −15% · 开局无物资"],
-	"pauper": ["攻击 +25% · 残渣全返，轮转不添磨损", "生命 −20% · 无灵砂掉落及随侍"]
+	"pauper": ["攻击 +25% · 残渣全返，轮转不添磨损", "生命 −20% · 无灵砂掉落"]
 }
-const CATALOG_DUTIES := [
-	"巡守山门 · 主持木劫", "传授军略 · 主持土劫", "巡查云路 · 主持金劫",
-	"往来传敕 · 主持水劫", "执掌雷令 · 主持火劫", "协理雷部 · 随劫监护"
-]
 
 var ui
 var profile: Gear
-var draft := {"gender": "male", "day_stem": "geng", "month_branch": "mao", "hour_branch": "si", "origin": "pauper"}
+var draft := {"goddess": Roster.DEFAULT, "day_stem": "geng", "month_branch": "mao", "hour_branch": "si", "origin": "pauper"}
 var creator: VBoxContainer
-var gallery: VBoxContainer
 var portrait: TextureRect
 var portrait_frame: PortraitFrame
 var portrait_tag: Label
@@ -59,22 +54,16 @@ func _ready() -> void:
 	creator.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(creator)
 	_build_creator()
-	gallery = ui._vbox(8)
-	gallery.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(gallery)
-	_build_gallery()
-	gallery.hide()
 
 func show_home() -> void:
-	gallery.hide()
 	creator.show()
 	error.hide()
 	_refresh_creator()
 
-# 每次从选角页进来都是一张新命籍：道号清空，回到日干页。
+# 每次从选角页进来都是一张新命籍：道号清空，回到选女神那一页。
 func start_new() -> void:
 	name_field.text = ""
-	_show_page(1)
+	_show_page(0)
 	show_home()
 
 func _build_creator() -> void:
@@ -106,9 +95,10 @@ func _build_creator() -> void:
 		content.add_child(page)
 		pages.append(page)
 
-	var gender := _grid(pages[0], 2)
-	_add_choice(gender, "gender", "male", "男", 94)
-	_add_choice(gender, "gender", "female", "女", 94)
+	var goddesses := _grid(pages[0], 1)
+	for id in Roster.ids():
+		var button := _add_choice(goddesses, "goddess", id, "%s · %s" % [Roster.name_of(id), Roster.GODDESSES[id].note], 46)
+		button.add_theme_font_size_override("font_size", 17)
 
 	var days := _grid(pages[1], 5)
 	for index in range(WuXing.STEMS.size()):
@@ -254,7 +244,7 @@ func _refresh_creator() -> void:
 		for id in choice_buttons[field]:
 			ui._restyle(choice_buttons[field][id], draft[field] == id)
 	var day_element := WuXing.stem_element(draft.day_stem)
-	portrait.texture = SideArt.portrait(draft.gender)
+	portrait.texture = SideArt.portrait()
 	portrait.modulate = Roster.ELEMENT_TINTS[day_element].lerp(Color.WHITE, 0.67)
 	portrait_frame.tint = Roster.ELEMENT_GLOW[day_element].lerp(ui.GOLD, 0.68)
 	portrait_frame.queue_redraw()
@@ -309,7 +299,7 @@ class PortraitFrame extends Control:
 			draw_polyline(corner, Color(tint, 0.76), 1.0, true)
 
 
-func _header(parent: VBoxContainer, title: String, subtitle: String, catalog: bool = true, back: bool = false) -> void:
+func _header(parent: VBoxContainer, title: String, subtitle: String, sound_button: bool = true, back: bool = false) -> void:
 	var row: HBoxContainer = ui._hbox(6)
 	var panel := PanelContainer.new()
 	var backing: ArtPlate = ui.paper_box(0.98, 0)
@@ -334,41 +324,10 @@ func _header(parent: VBoxContainer, title: String, subtitle: String, catalog: bo
 	ui.heading_plate(nameplate)
 	nameplate.add_theme_constant_override("outline_size", 1)
 	stack.add_child(nameplate)
-	if catalog:
-		var gallery_button := _button("仙班名录", 39, _show_gallery)
-		gallery_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(gallery_button)
+	if sound_button:
 		var sound: Button = ui._sound_button()
 		sound.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sound)
-
-func _show_gallery() -> void:
-	creator.hide()
-	gallery.show()
-
-func _build_gallery() -> void:
-	_header(gallery, "仙班名录", "敕令来源与天劫主持者", false)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gallery.add_child(scroll)
-	var list := GridContainer.new()
-	list.columns = 2
-	list.add_theme_constant_override("h_separation", 8)
-	list.add_theme_constant_override("v_separation", 8)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	for i in range(Roster.NAMES.size()):
-		var entry := _card(list)
-		var frame: Control = entry.get_parent()
-		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var art: TextureRect = ui._image(Roster.PORTRAITS[i])
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.custom_minimum_size.y = 146
-		entry.add_child(art)
-		entry.add_child(_text(Roster.NAMES[i], 17, ui.GOLD))
-		entry.add_child(_text(CATALOG_DUTIES[i], 12, ui.INK))
-	gallery.add_child(_button("返回", 44, show_home))
 
 func _grid(parent: Node, columns: int) -> GridContainer:
 	var grid := GridContainer.new()

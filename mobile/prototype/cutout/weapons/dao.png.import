@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pg3aoqx0u22h"
-path="res://.godot/imported/upper_arm.png-31a648e81f060383366209ec7850dbda.ctex"
+uid="uid://bjwqiqiq004v0"
+path="res://.godot/imported/dao.png-9e0f8c392a3b78a013592205d16798a8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://prototype/cutout/piying/parts/upper_arm.png"
-dest_files=["res://.godot/imported/upper_arm.png-31a648e81f060383366209ec7850dbda.ctex"]
+source_file="res://prototype/cutout/weapons/dao.png"
+dest_files=["res://.godot/imported/dao.png-9e0f8c392a3b78a013592205d16798a8.ctex"]
 
 [params]
 

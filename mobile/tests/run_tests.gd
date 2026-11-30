@@ -26,7 +26,7 @@ var _checks := 0
 var _failures := 0
 
 func _initialize() -> void:
-	var suites := [_test_conservation_tables, _test_bazi, _test_neutral_equipment, _test_companions,
+	var suites := [_test_conservation_tables, _test_bazi, _test_neutral_equipment,
 		_test_places, _test_rules, _test_tribulations, _test_forge_examples, _test_forge_rules, _test_appearance, _test_weapon_grips, _test_motion, _test_blade_flurry, _test_cutout_hero, _test_new_forms, _test_weapon_migration,
 		_test_control_modes, _test_hit_feel, _test_monster_motion, _test_body_spacing, _test_fx_art, _test_plates, _test_horde]
 	for suite: Callable in suites:
@@ -208,18 +208,6 @@ func _test_neutral_equipment() -> bool:
 		_near(mean_shi, 1.0, "%s行十层平均势" % element)
 	return true
 
-func _test_companions() -> bool:
-	var signature := [0, 0, 1, 1, 1, 1, 2, 2, 3, 3]
-	for day in WuXing.STEMS:
-		var distribution := []
-		for layer in range(1, 11):
-			distribution.append(Origins.companions(day, layer))
-		distribution.sort()
-		_check(distribution == signature, "%s日干的随侍数分布" % day)
-		_check(distribution.min() == 0 and distribution.max() == 3, "%s日干的随侍数范围" % day)
-		_near(_sum(distribution) / distribution.size(), 1.40, "%s日干的随侍数均值" % day)
-	return true
-
 func _test_places() -> bool:
 	_check(Places.PLACES.size() == 60, "六十层每层一个地方")
 	_check(Places.BLOCKS.size() == 6, "六个十层段")
@@ -255,7 +243,7 @@ func _test_places() -> bool:
 func _test_rules() -> bool:
 	# 规矩在渡过对应天劫之后才立：第 i 条要 realms_cleared() >= i。
 	var profile := Gear.new("user://test-rules.json")
-	profile.state.character = Realm.new_profile("male", "geng", "mao", "si", "commoner")
+	profile.state.character = Realm.new_profile("xuannv", "geng", "mao", "si", "commoner")
 	_check(profile.realm_index() == 0 and not profile.rule_unlocked("no_aid"), "炼气未成则第一条规矩未立")
 	profile.state.character.layer = 11
 	_check(profile.realm_index() == 1 and profile.rule_unlocked("no_aid"), "渡过木劫后第一条规矩生效")
@@ -306,7 +294,7 @@ func _test_tribulations() -> bool:
 		_near(Realm.JIE_THRESHOLD, baseline * 0.95, "%s的门槛随均衡基准计算" % realm.name)
 		_check(Realm.JIE_THRESHOLD < baseline, "%s的均衡通路" % realm.name)
 	_near(Realm.jie_threshold(2.0), 1.9, "门槛按给定均衡基准缩放")
-	var profile := Realm.new_profile("female", "jia", "mao", "zi", "merchant")
+	var profile := Realm.new_profile("nuwa", "jia", "mao", "zi", "merchant")
 	_check(profile.version == 4 and profile.silver == 2000 and profile.layer == 1
 		and profile.narrative.rules_broken.has("no_calamity"), "规则档案版本及初始值")
 	return true
@@ -400,9 +388,9 @@ func _test_appearance() -> bool:
 			_check(Rect2(Vector2.ZERO, icon.atlas.get_size()).encloses(icon.region), "%s %s 皮影护具图标" % [kind, slot])
 	var figure := ArmoryFigure.new()
 	root.add_child(figure)
-	for gender in ["male", "female"]:
-		figure.display({}, {"gender": gender}, "jian", true)
-		_check(figure.actor.puppet.who == ("body_f_v2" if gender == "female" else "piying"), "试穿显示对应皮影")
+	for goddess in Roster.ids():
+		figure.display({}, {"goddess": goddess}, "jian", true)
+		_check(figure.actor.puppet.who == Roster.BODY, "%s 试穿用女神底身" % Roster.name_of(goddess))
 		_check(figure.trying_label.visible, "试穿提示")
 	figure.free()
 	return true
@@ -410,9 +398,9 @@ func _test_appearance() -> bool:
 func _test_weapon_grips() -> bool:
 	var body := CutoutHero.new()
 	root.add_child(body)
-	for gender in ["male", "female"]:
+	for goddess in [Roster.DEFAULT]:
 		for form in Gear.WEAPON_FORMS:
-			body.dress({"form": form, "gender": gender})
+			body.dress({"form": form, "goddess": goddess})
 			body.fit(1.0, 1.0)
 			body.drive(&"attack", 0.25, 0.0, false, [0.33])
 			_check(body.puppet.rig.current_action() == "attack", "%s 皮影挥砍" % form)
@@ -459,10 +447,13 @@ func _test_cutout_hero() -> bool:
 	var look := Appearance.build({"armor": {"style": "青布短打"}, "boots": {"style": "云头靴"}, "gloves": {}}, {}, "sword")
 	_check(look.styles.get("armor") == "青布短打" and look.styles.get("boots") == "云头靴"
 		and not look.styles.has("gloves"), "外观带上各槽的款式名，没选款式的槽不写")
-	_check(GearStyles.who_for("female") == "body_f_v2" and GearStyles.who_for("male") == "piying", "男女主各用自己那套皮影")
-	_check(GearStyles.outfit("piying", {"armor": "没画过的款式", "greaves": ""}).is_empty(), "没画过的款式、空款式都不换图")
+	_check(GearStyles.hero_body() == "body_f_v3", "五位女神共用 v3 底身")
+	_check(Roster.ids().size() == 5 and Roster.of({}) == Roster.DEFAULT and Roster.of({"gender": "male"}) == Roster.DEFAULT,
+		"五位女神；旧存档没记女神时当九天玄女")
+	_check(Realm.new_profile("male", "geng", "mao", "si", "commoner").is_empty(), "建角色只认五位女神")
+	_check(GearStyles.outfit("body_f_v3", {"armor": "没画过的款式", "greaves": ""}).is_empty(), "没画过的款式、空款式都不换图")
 	# 骨骼的换装槽名要和游戏的装备槽一致，换装才对得上
-	for who in ["piying", "body_f_v2"]:
+	for who in ["body_f_v2", "body_f_v3"]:
 		var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/cutout/%s/rig.json" % who))
 		for slot in cfg.get("slots", {}):
 			_check(slot in Gear.ARMOR_TYPE_SLOTS, "%s 的换装槽 %s 是游戏里的装备槽" % [who, slot])
