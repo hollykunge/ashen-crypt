@@ -13,7 +13,7 @@ const SLOTS := ["armor", "gloves", "greaves", "boots"]
 static var _catalogs := {}
 
 
-## 五位女神共用的皮影底身
+## 五只妖精共用的皮影底身
 static func hero_body() -> String:
 	return Roster.BODY
 

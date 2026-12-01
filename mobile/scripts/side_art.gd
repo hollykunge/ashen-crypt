@@ -84,6 +84,6 @@ static func pixels(texture: Texture2D) -> Image:
 	return image
 
 
-## 主角头像。五位女神现在共用一张，以后按女神分开画
-static func portrait(_goddess := "") -> Texture2D:
+## 主角头像。五只妖精现在共用一张，以后按妖精分开画
+static func portrait(_yaojing := "") -> Texture2D:
 	return PORTRAIT

@@ -41,7 +41,7 @@ func _draw() -> void:
 	var feet_x := size.x * 0.45
 	var feet_y := size.y * 0.90
 	if actor.puppet.who.begins_with("body_f"):
-		# 女神握的那把刀，备战架势的刀伸向右上方，按人和刀的合计宽度取景。
+		# 妖精握的那把刀，备战架势的刀伸向右上方，按人和刀的合计宽度取景。
 		height = minf(height, size.x * 1.10)
 		feet_x = size.x * 0.30
 		feet_y = size.y * 0.90

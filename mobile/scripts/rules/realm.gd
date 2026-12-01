@@ -42,13 +42,13 @@ static func jie_threshold(baseline: float = ZHOUTIAN_BASELINE) -> float:
 	return baseline * JIE_THRESHOLD_RATIO
 
 # 生成 v4 档案数据，由调用方决定何时持久化。
-static func new_profile(goddess: String, day_stem: String, month_branch: String,
+static func new_profile(yaojing: String, day_stem: String, month_branch: String,
 		hour_branch: String, origin: String) -> Dictionary:
-	if not Roster.GODDESSES.has(goddess) or not WuXing.STEMS.has(day_stem) \
+	if not Roster.YAOJING.has(yaojing) or not WuXing.STEMS.has(day_stem) \
 			or not WuXing.BRANCHES.has(month_branch) or not WuXing.BRANCHES.has(hour_branch) \
 			or not Origins.ORIGINS.has(origin):
 		return {}
-	return {"version": SAVE_VERSION, "goddess": goddess, "day_stem": day_stem,
+	return {"version": SAVE_VERSION, "yaojing": yaojing, "day_stem": day_stem,
 		"month_branch": month_branch, "hour_branch": hour_branch, "origin": origin,
 		"silver": Origins.ORIGINS[origin].starting_silver, "layer": 1,
 		"realm_offset": 0, "jie_threshold_bonus": 0.0,

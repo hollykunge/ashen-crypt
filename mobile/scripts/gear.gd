@@ -280,7 +280,7 @@ func hour_talent() -> Dictionary:
 func create_character(draft: Dictionary) -> bool:
 	if has_character():
 		return false
-	var person := Realm.new_profile(draft.goddess, draft.day_stem, draft.month_branch, draft.hour_branch, draft.origin)
+	var person := Realm.new_profile(draft.yaojing, draft.day_stem, draft.month_branch, draft.hour_branch, draft.origin)
 	if person.is_empty():
 		return false
 	var title := clean_name(String(draft.get("name", "")))

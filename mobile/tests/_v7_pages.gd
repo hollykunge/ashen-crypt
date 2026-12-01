@@ -6,7 +6,7 @@ func _start() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	for slot in 2:
 		game._create_in_slot(slot)
-		game.selection._choose("goddess", "nuwa" if slot == 1 else "xuannv")
+		game.selection._choose("yaojing", "huohu" if slot == 1 else "qingshe")
 		_press(game.selection, "入山")
 	game._show_roster()
 

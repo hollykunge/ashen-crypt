@@ -10,7 +10,7 @@ const WuXing = preload("res://scripts/rules/wuxing.gd")
 const SideArt = preload("res://scripts/side_art.gd")
 const GOOD := Color("#acc894")
 const BAD := Color("#ff9a79")
-const PAGES := ["女神", "日干", "月令", "时辰", "出身"]
+const PAGES := ["妖精", "日干", "月令", "时辰", "出身"]
 const TALENTS := [
 	["炉温 +1", "初始炉温提高一档"], ["投料格 +1", "初始投料格多一格"],
 	["硬木护甲", "开局得到一件硬木护甲"], ["材料 +10%", "材料掉落概率提高 10%"],
@@ -28,7 +28,7 @@ const ORIGIN_NOTES := {
 
 var ui
 var profile: Gear
-var draft := {"goddess": Roster.DEFAULT, "day_stem": "geng", "month_branch": "mao", "hour_branch": "si", "origin": "pauper"}
+var draft := {"yaojing": Roster.DEFAULT, "day_stem": "geng", "month_branch": "mao", "hour_branch": "si", "origin": "pauper"}
 var creator: VBoxContainer
 var portrait: TextureRect
 var portrait_frame: PortraitFrame
@@ -60,7 +60,7 @@ func show_home() -> void:
 	error.hide()
 	_refresh_creator()
 
-# 每次从选角页进来都是一张新命籍：道号清空，回到选女神那一页。
+# 每次从选角页进来都是一张新命籍：道号清空，回到选妖精那一页。
 func start_new() -> void:
 	name_field.text = ""
 	_show_page(0)
@@ -95,9 +95,9 @@ func _build_creator() -> void:
 		content.add_child(page)
 		pages.append(page)
 
-	var goddesses := _grid(pages[0], 1)
+	var choices := _grid(pages[0], 1)
 	for id in Roster.ids():
-		var button := _add_choice(goddesses, "goddess", id, "%s · %s" % [Roster.name_of(id), Roster.GODDESSES[id].note], 46)
+		var button := _add_choice(choices, "yaojing", id, "%s · %s" % [Roster.name_of(id), Roster.YAOJING[id].note], 46)
 		button.add_theme_font_size_override("font_size", 17)
 
 	var days := _grid(pages[1], 5)

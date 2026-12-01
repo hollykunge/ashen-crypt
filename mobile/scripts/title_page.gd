@@ -3,7 +3,7 @@ extends Control
 signal start_requested
 var ui
 var ledge := TextureRect.new()
-var hero := Control.new()  # 主角立绘的位置；女神的标题立绘还没画，先空着，石台照这个框摆
+var hero := Control.new()  # 主角立绘的位置；妖精的标题立绘还没画，先空着，石台照这个框摆
 var title: Label
 var enter: Button
 var hint: Label
