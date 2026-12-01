@@ -20,3 +20,7 @@ out/
 
 # Blender 陈列（gen-out/model/scripts/showcase.py 生成）
 gen-out/model/showcase.blend*
+
+# UI 截图和 v6 原图（几百 MB），不进仓库
+mobile/art/piying/ui-shots-v7/
+mobile/art/ui-icons/raw/v6/
