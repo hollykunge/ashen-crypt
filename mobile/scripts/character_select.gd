@@ -6,13 +6,13 @@ signal play_requested(slot: int)
 signal create_requested(slot: int)
 signal back_requested
 
-const Gear = preload("res://scripts/gear.gd")
+const Profile = preload("res://scripts/profile.gd")
 const Roster = preload("res://scripts/roster.gd")
 const SideArt = preload("res://scripts/side_art.gd")
 const WuXing = preload("res://scripts/rules/wuxing.gd")
 
 var ui
-var save_base := Gear.SAVE_PATH
+var save_base := Profile.SAVE_PATH
 var list: GridContainer
 var wide := false
 var notice: Label
@@ -41,7 +41,7 @@ func build(main) -> void:
 	nameplate.custom_minimum_size = Vector2(150, 35)
 	nameplate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(nameplate)
-	var subtitle: Label = ui._label("择一人入山 · 最多 %d 位" % Gear.MAX_CHARACTERS, 12, ui.GOLD)
+	var subtitle: Label = ui._label("择一人入山 · 最多 %d 位" % Profile.MAX_CHARACTERS, 12, ui.GOLD)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(subtitle)
 	var sound: Button = ui._sound_button()
@@ -80,8 +80,8 @@ func refresh() -> void:
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
-	for slot in range(Gear.MAX_CHARACTERS):
-		var profile = Gear.peek(slot, save_base)
+	for slot in range(Profile.MAX_CHARACTERS):
+		var profile = Profile.peek(slot, save_base)
 		if profile.has_character():
 			_person_card(slot, profile)
 		elif profile.storage_error.is_empty():
@@ -91,8 +91,8 @@ func refresh() -> void:
 
 func count() -> int:
 	var total := 0
-	for slot in range(Gear.MAX_CHARACTERS):
-		if Gear.peek(slot, save_base).has_character():
+	for slot in range(Profile.MAX_CHARACTERS):
+		if Profile.peek(slot, save_base).has_character():
 			total += 1
 	return total
 
@@ -120,14 +120,12 @@ func _person_card(slot: int, profile) -> void:
 	var identity: BoxContainer = ui._hbox(6) if wide else row
 	if wide:
 		row.add_child(identity)
-	var person: Dictionary = profile.character()
-	var stem := String(person.get("day_stem", "geng"))
-	var element := WuXing.stem_element(stem)
+	var leader: String = profile.leader()
 	# 头像垫一圈镂空皮饰。
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(54, 74) if wide else Vector2(64, 90)
 	identity.add_child(holder)
-	var face: TextureRect = ui._image(SideArt.portrait(Roster.of(person)))
+	var face: TextureRect = ui._image(SideArt.portrait(leader))
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	holder.add_child(face)
@@ -141,12 +139,11 @@ func _person_card(slot: int, profile) -> void:
 	facts.add_child(title)
 	title.add_child(ui._label(profile.display_name(), 18, ui.INK))
 	var seal := Seal.new()
-	seal.text = Gear.stem_name(stem)
+	seal.text = Profile.WuXing.ELEMENT_NAMES[Roster.element_of(leader)]
 	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.add_child(seal)
 	# 卡片窄，信息拆成几行短句，不折行（太长就截断）
-	facts.add_child(_fact("%s · %s · %s" % [Roster.name_of(Roster.of(person)), Gear.fate_caption(stem),
-		String(profile.origin().get("name", ""))], ui.GOLD))
+	facts.add_child(_fact("%s · 队中 %d 人" % [Roster.name_of(leader), profile.owned().size()], ui.GOLD))
 	facts.add_child(_fact("%s · 第 %d 层" % [profile.realm().name, profile.layer()], ui.MUTED))
 	var seen: float = profile.last_seen()
 	facts.add_child(_fact("%s%s" % [String(profile.place().get("name", "")), " · " + _ago(seen) if seen > 0.0 else ""], ui.MUTED))
@@ -246,11 +243,11 @@ func _create(slot: int) -> void:
 func _delete(slot: int) -> void:
 	if armed_delete != slot:
 		armed_delete = slot
-		show_error("再按一次「确认删除」：角色、装备和材料都会删掉，不能恢复。")
+		show_error("再按一次「确认删除」：角色、收进队伍的人和灵砂都会删掉，不能恢复。")
 		refresh()
 		return
 	armed_delete = -1
-	if Gear.delete_slot(slot, save_base):
+	if Profile.delete_slot(slot, save_base):
 		show_error("")
 	else:
 		show_error("删除失败，请稍后再试")

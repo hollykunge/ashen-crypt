@@ -1,6 +1,5 @@
 extends RefCounted
 
-const Combat = preload("res://scripts/combat.gd")
 const SideArt = preload("res://scripts/side_art.gd")
 # 精怪图集：4 列 × 3 行，每格的逻辑尺寸是 160×96；贴图是它的 TEXEL 倍，和人物一样用带多级渐远的线性取样。
 # 现在用的是皮影精怪（art/piying/monsters，prototype/cutout/pack_puppet_monsters.py 打包）：
@@ -39,17 +38,9 @@ static func atlas(art: int) -> Texture2D:
 static func frame_region(frame: int) -> Rect2:
 	return Rect2(Vector2(frame % 4, floori(frame / 4.0)) * CELL * TEXEL, CELL * TEXEL)
 
-static func live_frame(enemy: Dictionary) -> int:
-	if enemy.windup > 0.0 or enemy.attack_windup > 0.0:
-		return WINDUP_FRAME
-	if enemy.attack_recovery > 0.0:
-		return STRIKE_FRAME if enemy.attack_recovery > Combat.ENEMY_ATTACK_RECOVERY * 0.53 else FOLLOW_THROUGH_FRAME
-	if enemy.moving:
-		return floori(enemy.stride / WALK_FRAME_DISTANCE) % 4
-	return IDLE_FRAME
-
-static func death_frame(age: float) -> int:
-	return 8 + clampi(floori(age / (Combat.ENEMY_DEATH_DURATION / 4.0)), 0, 3)
+## 倒下的四帧（8～11），按倒下了多久选
+static func death_frame(age: float, duration := 0.46) -> int:
+	return 8 + clampi(floori(age / (duration / 4.0)), 0, 3)
 
 static func draw_frame(canvas: CanvasItem, art: int, frame: int, height: float, ink: Color) -> void:
 	var pixels := height / STANDING_HEIGHT

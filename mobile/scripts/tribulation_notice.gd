@@ -4,8 +4,12 @@ signal prepare_requested
 signal challenge_requested
 signal stay_requested
 
-const Gear = preload("res://scripts/gear.gd")
-const EquipmentSlot = preload("res://scripts/equipment_slot.gd")
+const Profile = preload("res://scripts/profile.gd")
+const Roster = preload("res://scripts/roster.gd")
+const Pigments = preload("res://scripts/pigments.gd")
+const INK := Color("#f1dfb4")
+const MUTED := Color("#c7bc9f")
+const MISSING := Color("#e0806c")
 
 @onready var table: GridContainer = %Comparison
 @onready var center: CenterContainer = $Center
@@ -33,40 +37,34 @@ func _fit_dialog() -> void:
 	center.pivot_offset = center.size * 0.5
 	center.scale = Vector2.ONE * maxf(1.0, short_edge / design_width)
 
-func present(profile: Gear, tribulation: String) -> void:
-	var element := Gear.WuXing.stem_element(tribulation)
-	var counter := String(Gear.WuXing.KE.find_key(element))
-	var fortune := Gear.WuXing.jingyu(counter, element)
-	var tint: Color = Gear.MATERIAL_COLORS[element]
-	%Title.text = "%s劫当前" % Gear.WuXing.ELEMENT_NAMES[element]
+## 渡劫告示：哪一行的劫、在第几层，下面列出上阵的人和他们的动作，缺哪种招就标出来
+func present(profile: Profile, tribulation: String) -> void:
+	var element := Profile.WuXing.stem_element(tribulation)
+	var tint: Color = Pigments.GLOW[element]
+	%Title.text = "%s劫当前" % Profile.WuXing.ELEMENT_NAMES[element]
 	%Title.add_theme_color_override("font_color", tint)
 	%Layer.text = "第 %d 层 · %s" % [profile.layer(), profile.realm().name]
-	%Description.text = "入劫后%s当令，%s行落%s位。" % [Gear.ling_caption(tribulation),
-		Gear.WuXing.ELEMENT_NAMES[counter], Gear.WuXing.JINGYU_NAMES[fortune]]
-
+	%Description.text = "劫中层主出招更快、更狠。入劫之前看看队里挡、闪、破、攻凑齐了没有。"
 	for cell in table.get_children():
 		cell.free()
-	var current: Dictionary = profile.loadout().entries
-	var projected: Dictionary = profile.loadout({}, true, tribulation).entries
-	table.visible = not current.is_empty()
-	%Empty.visible = current.is_empty()
-	if table.visible:
-		_add_cell("境遇倍率", EquipmentSlot.INK)
-		_add_cell("本层 · %s" % Gear.ling_caption(profile.ling()), EquipmentSlot.INK)
-		_add_cell("渡劫 · %s" % Gear.ling_caption(tribulation), tint)
-		for i in range(Gear.SLOTS.size()):
-			var slot: String = Gear.SLOTS[i]
-			if not current.has(slot):
-				continue
-			var before: Dictionary = current[slot]
-			var after: Dictionary = projected[slot]
-			var main := Gear.Loadout.dominant(after.wuxing)
-			var ink := EquipmentSlot.INK
-			if not is_equal_approx(before.q, after.q):
-				ink = EquipmentSlot.GOOD if after.q > before.q else EquipmentSlot.BAD
-			_add_cell("%s · %s" % [Gear.SLOT_NAMES[i], Gear.WuXing.ELEMENT_NAMES.get(main, "—")], EquipmentSlot.INK)
-			_add_cell("%s  %.2f" % [before.jingyu.get(main, "—"), before.q], EquipmentSlot.INK)
-			_add_cell("%s  %.2f" % [after.jingyu.get(main, "—"), after.q], ink)
+	var members: Array = profile.party()
+	table.visible = not members.is_empty()
+	%Empty.visible = members.is_empty()
+	var covered := {}
+	for id in members:
+		var action: StringName = Roster.action_of(id)
+		covered[action] = true
+		_add_cell(Roster.name_of(id), INK)
+		_add_cell(Profile.WuXing.ELEMENT_NAMES[Roster.element_of(id)], Pigments.GLOW[Roster.element_of(id)])
+		_add_cell(Roster.ACTION_NAMES[action], INK)
+	var missing: Array[String] = []
+	for action in [&"block", &"dodge", &"break", &"strike"]:
+		if not covered.has(action):
+			missing.append(Roster.ACTION_NAMES[action])
+	if not missing.is_empty():
+		_add_cell("缺", MISSING)
+		_add_cell("、".join(missing), MISSING)
+		_add_cell("土随机可补" if covered.has(&"random") else "", MUTED)
 	show()
 	%Begin.grab_focus()
 

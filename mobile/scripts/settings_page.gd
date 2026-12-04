@@ -113,7 +113,7 @@ func show_tab(index: int) -> void:
 			row.add_child(_terminal(preload("res://art/piying/v4/rail-right.png")))
 	else:
 		content.add_child(ui._label("战斗倍速" if tab == 1 else "操控方式", 18, ui.GOLD))
-		var options := ["一倍", "二倍", "三倍"] if tab == 1 else ["手动", "辅助", "全自动"]
+		var options := ["一倍", "二倍", "三倍"] if tab == 1 else ["手动", "辅助"]
 		var row := HFlowContainer.new()
 		content.add_child(row)
 		for i in options.size():

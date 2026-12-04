@@ -1,53 +1,27 @@
 extends VBoxContainer
+## 创角：选一只领头的妖精、起个名号就入山。五只妖精都会收进队伍，领头的站编队第一位。
+## 原来的命格（日干、月令、时辰）和出身只管锻造数值，锻造删掉后一并去掉了。
 
 signal journey_requested
 signal back_requested
 
-const Gear = preload("res://scripts/gear.gd")
-const Loadout = preload("res://scripts/loadout.gd")
+const Profile = preload("res://scripts/profile.gd")
 const Roster = preload("res://scripts/roster.gd")
 const WuXing = preload("res://scripts/rules/wuxing.gd")
 const SideArt = preload("res://scripts/side_art.gd")
-const GOOD := Color("#acc894")
 const BAD := Color("#ff9a79")
-const PAGES := ["妖精", "日干", "月令", "时辰", "出身"]
-const TALENTS := [
-	["炉温 +1", "初始炉温提高一档"], ["投料格 +1", "初始投料格多一格"],
-	["硬木护甲", "开局得到一件硬木护甲"], ["材料 +10%", "材料掉落概率提高 10%"],
-	["开局可转阴", "解锁转阴，向阴形偏移"], ["开局可调和", "解锁调和，化相克为反应"],
-	["开局可转阳", "解锁转阳，向阳形偏移"], ["返还 +20%", "残渣返还提高 20%"],
-	["开局可精锻", "解锁精锻，锻造数值稳定"], ["暴击 +3%", "暴击率提高 3%"],
-	["生命 +10%", "初始生命提高 10%"], ["开局可轮转", "解锁五行轮转，沿相生换行"]
-]
-const ORIGIN_NOTES := {
-	"official": ["每境界可领俸禄", "攻击 −30%、生命 −10%"],
-	"merchant": ["开局拥有 2000 灵砂", "生命 −10% · 材料掉落 −25%"],
-	"commoner": ["生命 +20% · 身强度收敛，更易成均衡、太极", "攻击 −15% · 开局无物资"],
-	"pauper": ["攻击 +25% · 残渣全返，轮转不添磨损", "生命 −20% · 无灵砂掉落"]
-}
 
 var ui
-var profile: Gear
-var draft := {"yaojing": Roster.DEFAULT, "day_stem": "geng", "month_branch": "mao", "hour_branch": "si", "origin": "pauper"}
+var profile: Profile
+var draft := {"yaojing": Roster.DEFAULT}
 var creator: VBoxContainer
 var portrait: TextureRect
 var portrait_frame: PortraitFrame
 var portrait_tag: Label
 var reading: Label
-var helpful: Label
-var unhelpful: Label
-var talent_summary: Label
-var origin_good: Label
-var origin_bad: Label
 var error: Label
 var name_field: LineEdit
-var page_area: PanelContainer
-var pages: Array[VBoxContainer] = []
-var tabs: Array[Button] = []
 var choice_buttons := {}
-var current_page := 1
-var swipe_pointer := -2
-var swipe_origin := Vector2.ZERO
 
 func _ready() -> void:
 	creator = ui._vbox(6)
@@ -60,82 +34,38 @@ func show_home() -> void:
 	error.hide()
 	_refresh_creator()
 
-# 每次从选角页进来都是一张新命籍：道号清空，回到选妖精那一页。
+# 每次从选角页进来都是一张新档：名号清空
 func start_new() -> void:
 	name_field.text = ""
-	_show_page(0)
 	show_home()
 
 func _build_creator() -> void:
-	_header(creator, "立下命籍", "昆仑山门", true, true)
+	_header(creator, "选领头的妖精", "五妖同行", true, true)
 	_build_portrait()
-
-	var tab_row: HBoxContainer = ui._hbox(4)
-	creator.add_child(tab_row)
-	for index in range(PAGES.size()):
-		var tab := _button(PAGES[index], 37, _show_page.bind(index))
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_row.add_child(tab)
-		tabs.append(tab)
-
-	page_area = PanelContainer.new()
+	var page_area := PanelContainer.new()
 	page_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page_area.add_theme_stylebox_override("panel", ui.paper_box(1.0, 9))
 	creator.add_child(page_area)
 	var scroller := ScrollContainer.new()
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_area.add_child(scroller)
-	var content: VBoxContainer = ui._vbox(0)
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroller.add_child(content)
-	for index in range(PAGES.size()):
-		var page: VBoxContainer = ui._vbox(7)
-		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		content.add_child(page)
-		pages.append(page)
-
-	var choices := _grid(pages[0], 1)
+	var choices := _grid(scroller, 1)
+	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for id in Roster.ids():
-		var button := _add_choice(choices, "yaojing", id, "%s · %s" % [Roster.name_of(id), Roster.YAOJING[id].note], 46)
-		button.add_theme_font_size_override("font_size", 17)
-
-	var days := _grid(pages[1], 5)
-	for index in range(WuXing.STEMS.size()):
-		var stem: String = WuXing.STEMS[index]
-		var element := WuXing.stem_element(stem)
-		var polarity := "阳" if WuXing.stem_polarity(stem) > 0 else "阴"
-		var button := _add_choice(days, "day_stem", stem,
-			"%s\n%s%s" % [WuXing.STEM_NAMES[index], polarity, WuXing.ELEMENT_NAMES[element]], 62)
-		button.add_theme_font_size_override("font_size", 17)
-
-	var months := _grid(pages[2], 4)
-	for id in WuXing.BRANCH_ORDER:
-		var branch: Dictionary = WuXing.BRANCHES[id]
-		_add_choice(months, "month_branch", id, "%s月 · %s" % [branch.name, WuXing.ELEMENT_NAMES[branch.element]], 43)
-
-	pages[3].add_child(_text("选你的时辰", 16, ui.GOLD))
-	var hours := _grid(pages[3], 3)
-	for index in range(WuXing.BRANCH_ORDER.size()):
-		var id: String = WuXing.BRANCH_ORDER[index]
-		var branch: Dictionary = WuXing.BRANCHES[id]
-		var button := _add_choice(hours, "hour_branch", id, "%s · %s" % [branch.name, TALENTS[index][0]], 36)
-		button.tooltip_text = "%02d:00–%02d:00 · %s" % [branch.hours[0], branch.hours[1], TALENTS[index][1]]
-
-	var origins := _grid(pages[4], 2)
-	for id in Gear.Origins.ORIGINS:
-		_add_choice(origins, "origin", id, Gear.Origins.ORIGINS[id].name, 44)
-	origin_good = _text("", 13, GOOD)
-	origin_bad = _text("", 13, BAD)
-	pages[4].add_child(origin_good)
-	pages[4].add_child(origin_bad)
+		var element := Roster.element_of(id)
+		var button := _button("%s · %s%s · %s" % [Roster.name_of(id), WuXing.ELEMENT_NAMES[element],
+			Roster.ACTION_NAMES[Roster.action_of(id)], Roster.YAOJING[id].note], 46, _choose.bind(id))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 16)
+		choices.add_child(button)
+		choice_buttons[id] = button
 
 	error = _text("", 12, BAD)
 	error.hide()
 	creator.add_child(error)
 	name_field = LineEdit.new()
-	name_field.placeholder_text = "道号（可不填，最多 %d 字）" % Gear.NAME_LIMIT
-	name_field.max_length = Gear.NAME_LIMIT
+	name_field.placeholder_text = "名号（可不填，最多 %d 字）" % Profile.NAME_LIMIT
+	name_field.max_length = Profile.NAME_LIMIT
 	name_field.custom_minimum_size.y = 40
 	name_field.add_theme_font_size_override("font_size", 15)
 	name_field.add_theme_color_override("font_color", ui.INK)
@@ -148,12 +78,11 @@ func _build_creator() -> void:
 	commit.add_theme_font_size_override("font_size", 23)
 	ui._restyle(commit, true)
 	creator.add_child(commit)
-	_show_page(current_page)
 	_refresh_creator()
 
 func _build_portrait() -> void:
 	var frame := Control.new()
-	frame.custom_minimum_size.y = 360
+	frame.custom_minimum_size.y = 300
 	frame.clip_contents = true
 	creator.add_child(frame)
 	var backing := Panel.new()
@@ -167,7 +96,7 @@ func _build_portrait() -> void:
 	portrait.offset_left = 12.0
 	portrait.offset_right = -12.0
 	portrait.offset_top = 18.0
-	portrait.offset_bottom = -104.0
+	portrait.offset_bottom = -64.0
 	frame.add_child(portrait)
 
 	portrait_frame = PortraitFrame.new()
@@ -187,92 +116,26 @@ func _build_portrait() -> void:
 	summary.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	summary.offset_left = 8
 	summary.offset_right = -8
-	summary.offset_top = -99
+	summary.offset_top = -58
 	summary.offset_bottom = -8
-	var labels: VBoxContainer = ui._vbox(1)
-	summary.add_child(labels)
-	reading = _text("", 14, ui.INK)
-	helpful = _text("", 12, GOOD)
-	unhelpful = _text("", 12, BAD)
-	talent_summary = _text("", 12, ui.GOLD)
-	talent_summary.autowrap_mode = TextServer.AUTOWRAP_OFF
-	for label in [reading, helpful, unhelpful, talent_summary]:
-		labels.add_child(label)
+	reading = _text("", 13, ui.INK)
+	summary.add_child(reading)
 
-func _show_page(index: int) -> void:
-	current_page = index
-	for i in range(pages.size()):
-		pages[i].visible = i == index
-		ui._restyle(tabs[i], i == index)
-
-func _input(event: InputEvent) -> void:
-	if not is_instance_valid(page_area) or not creator.is_visible_in_tree():
-		swipe_pointer = -2
-		return
-	if event is InputEventScreenTouch:
-		_swipe_event(event.index, event.position, event.pressed and not event.canceled)
-	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
-		_swipe_event(-1, event.position, event.pressed)
-
-func _swipe_event(pointer: int, point: Vector2, pressed: bool) -> void:
-	if pressed and page_area.get_global_rect().has_point(point):
-		swipe_pointer = pointer
-		swipe_origin = point
-	elif not pressed and swipe_pointer == pointer:
-		swipe_pointer = -2
-		var gap := point - swipe_origin
-		if absf(gap.x) >= 47.0 and absf(gap.x) >= absf(gap.y) * 1.20:
-			_show_page(clampi(current_page + (1 if gap.x < 0 else -1), 0, PAGES.size() - 1))
-			get_viewport().set_input_as_handled()
-
-func _add_choice(parent: Control, field: String, id: String, label: String, height: int) -> Button:
-	var button := _button(label, height, _choose.bind(field, id))
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(button)
-	if not choice_buttons.has(field):
-		choice_buttons[field] = {}
-	choice_buttons[field][id] = button
-	return button
-
-func _choose(field: String, id: String) -> void:
-	draft[field] = id
+func _choose(id: String) -> void:
+	draft.yaojing = id
 	_refresh_creator()
 
 func _refresh_creator() -> void:
-	for field in choice_buttons:
-		for id in choice_buttons[field]:
-			ui._restyle(choice_buttons[field][id], draft[field] == id)
-	var day_element := WuXing.stem_element(draft.day_stem)
-	portrait.texture = SideArt.portrait()
-	portrait.modulate = Roster.ELEMENT_TINTS[day_element].lerp(Color.WHITE, 0.67)
-	portrait_frame.tint = Roster.ELEMENT_GLOW[day_element].lerp(ui.GOLD, 0.68)
+	for id in choice_buttons:
+		ui._restyle(choice_buttons[id], draft.yaojing == id)
+	var element := Roster.element_of(draft.yaojing)
+	portrait.texture = SideArt.portrait(draft.yaojing)
+	portrait.modulate = Roster.ELEMENT_TINTS[element].lerp(Color.WHITE, 0.67)
+	portrait_frame.tint = Roster.ELEMENT_GLOW[element].lerp(ui.GOLD, 0.68)
 	portrait_frame.queue_redraw()
-	portrait_tag.text = "%s · %s%s" % [Gear.stem_name(draft.day_stem),
-		"阳" if WuXing.stem_polarity(draft.day_stem) > 0 else "阴", WuXing.ELEMENT_NAMES[day_element]]
-	origin_good.text = "所得  " + ORIGIN_NOTES[draft.origin][0]
-	origin_bad.text = "所限  " + ORIGIN_NOTES[draft.origin][1]
-	var s := Loadout.strength(draft)
-	var tier := "中和"
-	if absf(s) >= 0.85:
-		tier = "极强" if s > 0.0 else "极弱"
-	elif absf(s) > 0.15:
-		tier = "偏强" if s > 0.0 else "偏弱"
-	reading.text = "身强度 %+.2f · %s" % [s, tier]
-	var favorable := PackedStringArray()
-	var unfavorable := PackedStringArray()
-	for element in WuXing.WUXING:
-		var group := Gear.Bazi.element_group(day_element, element)
-		var fit := Loadout.fit_group(draft.day_stem, element, s)
-		var term := "%s%s" % [WuXing.ELEMENT_NAMES[element], Loadout.GROUP_NAMES[group]]
-		if fit > 0:
-			favorable.append(term)
-		elif fit < 0:
-			unfavorable.append(term)
-	helpful.text = "用神  " + (" · ".join(favorable) if not favorable.is_empty() else "五行皆可")
-	unhelpful.text = "忌神  " + (" · ".join(unfavorable) if not unfavorable.is_empty() else "—")
-	var hour_index := WuXing.BRANCH_ORDER.find(draft.hour_branch)
-	talent_summary.text = "%s时天赋  ·  %s" % [WuXing.BRANCHES[draft.hour_branch].name, TALENTS[hour_index][1]]
+	portrait_tag.text = "%s · %s · %s" % [Roster.name_of(draft.yaojing), WuXing.ELEMENT_NAMES[element],
+		Roster.ACTION_NAMES[Roster.action_of(draft.yaojing)]]
+	reading.text = "五只妖精都会入队，领头的站第一位。打服守关神仙还能再收人。"
 
 func _create() -> void:
 	var named := draft.duplicate()
@@ -280,7 +143,7 @@ func _create() -> void:
 	if profile.create_character(named):
 		journey_requested.emit()
 	else:
-		error.text = profile.storage_error if not profile.storage_error.is_empty() else "无法立下命籍"
+		error.text = profile.storage_error if not profile.storage_error.is_empty() else "没能建档"
 		error.show()
 
 class PortraitFrame extends Control:

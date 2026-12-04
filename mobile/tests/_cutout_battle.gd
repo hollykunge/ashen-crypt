@@ -1,8 +1,8 @@
 extends SceneTree
 
-# 开发用：新建一个测试角色进挂机战斗，隔几帧截一张战场，看皮影主角在游戏里的样子。
-# 用法 godot --path mobile --script res://tests/_cutout_battle.gd -- <输出目录> [张数] [间隔帧数] [route]
-# 第四个参数写 route 就开连战（会跑图）。存档写在 user:// 下的临时文件，跑完删掉。
+# 开发用：新建一个测试角色进挂机战斗，隔几帧截一张战场，看皮影队伍在游戏里的样子。
+# 用法 godot --path mobile --script res://tests/_cutout_battle.gd -- <输出目录> [张数] [间隔帧数] [route|boss]
+# 第四个参数写 route 就开连战，写 boss 直接打层主。存档写在 user:// 下的临时文件，跑完删掉。
 
 const Main = preload("res://main.tscn")
 var save_path := "user://test-cutout-" + Crypto.new().generate_random_bytes(6).hex_encode() + ".json"
@@ -32,22 +32,16 @@ func _initialize() -> void:
 func _start() -> void:
 	_press(game, "进入游戏")
 	_press(game, "创建角色")
+	# 环境变量 YAOJING=蜘蛛精：创角时选这只妖精领头（按钮上的名字开头）
+	if OS.get_environment("YAOJING") != "":
+		_press_prefix(game, OS.get_environment("YAOJING") + " · ")
 	_press(game, "入山")
-	# 环境变量 STYLES=armor=凤火,boots=凤火：场上外观穿这几款（只改样子，看装备图在游戏里清不清楚）
-	if OS.get_environment("STYLES") != "":
-		var look: Dictionary = game.field.look.duplicate()
-		var styles := {}
-		for pair in OS.get_environment("STYLES").split(","):
-			styles[pair.get_slice("=", 0)] = pair.get_slice("=", 1)
-		look.styles = styles
-		game.field.look = look
 	if route:
 		game.challenge_button.pressed.emit()
 		_press(game.place_notice, "接敕")
 	elif OS.get_cmdline_user_args().size() > 3 and OS.get_cmdline_user_args()[3] == "boss":
 		game._start_encounter(true)
-	var field = game.field
-	print("form=%s cutout=%s" % [field.look.form, field.cutout != null])
+	print("party=%s" % [game.profile.party()])
 
 func _process(_delta: float) -> bool:
 	frame += 1
@@ -58,11 +52,8 @@ func _process(_delta: float) -> bool:
 	var run = game.run
 	var path := "%s/shot-%02d.png" % [out_dir, taken]
 	image.save_png(path)
-	var puppet = game.field.cutout.puppet
-	print("%s motion=%s stride=%.1f advancing=%s puppet=%s action=%s" % [
-		path, run.motion, run.stride, run.advancing, puppet.who, puppet.rig.current_action()])
-	if OS.get_environment("CUTOUT_DEBUG") != "":
-		puppet.viewport.get_texture().get_image().save_png(path.replace(".png", "-vp.png"))
+	var sign: Dictionary = run.telegraph()
+	print("%s state=%s hp=%d/%d sign=%s focus=%s" % [path, game.state, run.hp, run.max_hp, sign.get("sign", ""), run.focus])
 	taken += 1
 	if taken >= shots:
 		_cleanup()
@@ -70,8 +61,8 @@ func _process(_delta: float) -> bool:
 	return false
 
 func _cleanup() -> void:
-	for slot in range(game.Gear.MAX_CHARACTERS):
-		var slot_file: String = game.Gear.slot_path(slot, save_path)
+	for slot in range(game.Profile.MAX_CHARACTERS):
+		var slot_file: String = game.Profile.slot_path(slot, save_path)
 		for path in [slot_file, slot_file + ".tmp"]:
 			if FileAccess.file_exists(path):
 				DirAccess.remove_absolute(path)
@@ -85,5 +76,15 @@ func _press(node: Node, title: String) -> bool:
 		return true
 	for child in node.get_children():
 		if _press(child, title):
+			return true
+	return false
+
+
+func _press_prefix(node: Node, prefix: String) -> bool:
+	if node is BaseButton and node.is_visible_in_tree() and String(node.text).begins_with(prefix):
+		node.pressed.emit()
+		return true
+	for child in node.get_children():
+		if _press_prefix(child, prefix):
 			return true
 	return false

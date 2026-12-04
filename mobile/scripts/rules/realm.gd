@@ -1,11 +1,10 @@
 extends RefCounted
 
 const WuXing = preload("res://scripts/rules/wuxing.gd")
-const Origins = preload("res://scripts/rules/origins.gd")
 const Roster = preload("res://scripts/roster.gd")
 
-# TODO: 接入新档案时，将 v3 的旧材料折算为等值天干材料。
-const SAVE_VERSION := 4
+# v5：锻造装备删掉，改成收角色、编队（docs/yaojing-story.md「队伍与战斗」）
+const SAVE_VERSION := 5
 const ZHOUTIAN_BASELINE := 1.0
 const JIE_THRESHOLD_RATIO := 0.95
 const JIE_THRESHOLD := ZHOUTIAN_BASELINE * JIE_THRESHOLD_RATIO
@@ -41,18 +40,14 @@ static func jie_ling_of(layer: int) -> String:
 static func jie_threshold(baseline: float = ZHOUTIAN_BASELINE) -> float:
 	return baseline * JIE_THRESHOLD_RATIO
 
-# 生成 v4 档案数据，由调用方决定何时持久化。
-static func new_profile(yaojing: String, day_stem: String, month_branch: String,
-		hour_branch: String, origin: String) -> Dictionary:
-	if not Roster.YAOJING.has(yaojing) or not WuXing.STEMS.has(day_stem) \
-			or not WuXing.BRANCHES.has(month_branch) or not WuXing.BRANCHES.has(hour_branch) \
-			or not Origins.ORIGINS.has(origin):
+# 生成新档案数据，由调用方决定何时持久化。五只妖精都在手上，领头的那只站编队第一位。
+static func new_profile(yaojing: String) -> Dictionary:
+	if not Roster.YAOJING.has(yaojing):
 		return {}
-	return {"version": SAVE_VERSION, "yaojing": yaojing, "day_stem": day_stem,
-		"month_branch": month_branch, "hour_branch": hour_branch, "origin": origin,
-		"silver": Origins.ORIGINS[origin].starting_silver, "layer": 1,
-		"realm_offset": 0, "jie_threshold_bonus": 0.0,
-		"rebirths": 0, "narrative": new_narrative()}
+	var owned := Roster.starting_owned()
+	return {"version": SAVE_VERSION, "yaojing": yaojing, "silver": 0, "layer": 1,
+		"realm_offset": 0, "jie_threshold_bonus": 0.0, "owned": owned,
+		"party": Roster.default_party(yaojing, owned), "rebirths": 0, "narrative": new_narrative()}
 
 # 每个新档案建立独立的叙事记录。境界由层数与 realm_offset 现算，不入档。
 static func new_narrative() -> Dictionary:

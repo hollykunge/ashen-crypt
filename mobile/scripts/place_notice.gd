@@ -7,8 +7,8 @@ signal accept_requested
 signal aid_requested
 signal refuse_requested
 
-const Gear = preload("res://scripts/gear.gd")
-const EquipmentSlot = preload("res://scripts/equipment_slot.gd")
+const Profile = preload("res://scripts/profile.gd")
+const BAD := Color("#ff9a79")
 
 @onready var center: CenterContainer = $Center
 
@@ -21,7 +21,7 @@ func configure(ui) -> void:
 	%Sight.add_theme_color_override("font_color", ui.INK)
 	%Edict.add_theme_color_override("font_color", ui.GOLD)
 	%Rules.add_theme_color_override("font_color", ui.MUTED)
-	%Cost.add_theme_color_override("font_color", EquipmentSlot.BAD)
+	%Cost.add_theme_color_override("font_color", BAD)
 	ui._restyle(%Accept, true)
 	ui._restyle(%Aid, false)
 	ui._restyle(%Refuse, false)
@@ -38,7 +38,7 @@ func _fit_dialog() -> void:
 	center.pivot_offset = center.size * 0.5
 	center.scale = Vector2.ONE * maxf(1.0, short_edge / design_width)
 
-func present(profile: Gear) -> void:
+func present(profile: Profile) -> void:
 	var place := profile.place()
 	var toll := int(place.get("toll", 0))
 	if profile.harder_edict():
@@ -53,7 +53,7 @@ func present(profile: Gear) -> void:
 
 	var names := PackedStringArray()
 	for key in profile.unlocked_rules():
-		names.append(String(Gear.Realm.RULES[key].name))
+		names.append(String(Profile.Realm.RULES[key].name))
 	%Rules.visible = names.size() > 0
 	%Rules.text = "在身的规矩：" + "、".join(names) if %Rules.visible else ""
 
@@ -67,7 +67,7 @@ func present(profile: Gear) -> void:
 
 	var warnings := PackedStringArray()
 	if aid_breaks:
-		warnings.append("驻留行善违「不得以仙法济凡人」：境界 −1（炉温掉一档）")
+		warnings.append("驻留行善违「不得以仙法济凡人」：境界 −1")
 	if refuse_breaks:
 		warnings.append("抗敕违「不得抗敕」：下一道敕令改派更重者")
 	%Cost.visible = warnings.size() > 0

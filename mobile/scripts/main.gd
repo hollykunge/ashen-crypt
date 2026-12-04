@@ -1,17 +1,13 @@
 extends Control
 
-const Combat = preload("res://scripts/combat.gd")
-const Arena = preload("res://scripts/arena.gd")
+const Battle = preload("res://scripts/party_battle.gd")
+const Stage = preload("res://scripts/party_stage.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Gothic = preload("res://scripts/gothic.gd")
-const Gear = preload("res://scripts/gear.gd")
-const Forge = preload("res://scripts/forge.gd")
-const EquipmentSlot = preload("res://scripts/equipment_slot.gd")
+const Profile = preload("res://scripts/profile.gd")
+const PartyPage = preload("res://scripts/party_page.gd")
 const CharacterPage = preload("res://scripts/character_page.gd")
 const Roster = preload("res://scripts/roster.gd")
-const Appearance = preload("res://scripts/appearance.gd")
-const Stick = preload("res://scripts/stick.gd")
-const Turnover = preload("res://scripts/layer_turnover.gd")
 const TribulationNotice = preload("res://scripts/tribulation_notice.gd")
 const PlaceNotice = preload("res://scripts/place_notice.gd")
 const SideArt = preload("res://scripts/side_art.gd")
@@ -33,20 +29,22 @@ const MUTED := Color("#c7bc9f")
 const IRON := Color("#233638")
 const BORDER := Color("#b99350")
 const CRIMSON := Color("#92271b")
+## 四个出手按钮：第 i 个对编队第 i 位。键盘 1～4 或 J K L ;
+const MEMBER_ACTIONS := [&"m0", &"m1", &"m2", &"m3"]
+const MEMBER_KEYS := [KEY_J, KEY_K, KEY_L, KEY_SEMICOLON]
 
-var run := Combat.new()
-var profile := Gear.new()
+var run := Battle.new()
+var profile := Profile.new()
 var sounds := Sound.new()
 var state: StringName = &"title"
-# 三个角色各一份存档，save_base 是第一格的文件名；测试把它换成临时文件。
-var save_base := Gear.SAVE_PATH
+# 测试把存档放到临时文件。
+var save_base := Profile.SAVE_PATH
 var active_slot := -1
-# 本次挂机的统计，换角色时清零。灵砂按击杀掉落，攒一会儿再一起写进存档。
+# 挂机中每隔一会儿写一次存档：攒着的灵砂入账、记下最后在场的时刻（离线收益从这里起算）。
 const CHECKPOINT_INTERVAL := 15.0
 var farm_seconds := 0.0
 var farm_kills := 0
 var farm_silver := 0
-var farm_materials := 0
 var pending_silver := 0
 var checkpoint_left := CHECKPOINT_INTERVAL
 var silver_rng := RandomNumberGenerator.new()
@@ -54,16 +52,12 @@ var touches: Dictionary = {}
 var action_buttons: Dictionary = {}
 var action_glyphs: Dictionary = {}
 var cooldown_sweeps: Dictionary = {}
-var cooldown_totals: Dictionary = {}
 var settings: Control
-var weapon_gallery: Control
 var preferences := ConfigFile.new()
 var settings_path := "user://settings.cfg"
 
 var safe: MarginContainer
 var title_crop := AtlasTexture.new()
-var armory_river := AtlasTexture.new()
-var armory_stage: TextureRect
 var camp: TextureRect
 var battle_shade: TextureRect
 var battle_identity: HBoxContainer
@@ -81,7 +75,7 @@ var battle_header: GridContainer
 var battle_tools: HBoxContainer
 var pouch: CampPouch
 var challenge_sweep: Gothic.Sweep
-# 上一次报过地名的层；从炉坊、告示回到挂机不再报一遍。
+
 var announced_layer := 0
 var farm_actions: HBoxContainer
 var challenge_label: Label
@@ -89,29 +83,22 @@ var challenge_button: Button
 var challenge_caption := ""
 var boss_controls: VBoxContainer
 var skill_row: HBoxContainer
-var manual_movement: HBoxContainer
 var mode_button: Button
 var speed_button: Button
 var stop_route_button: Button
 var next_layer_left := 0.0
-var control_mode := Combat.ControlMode.ASSISTED
+var control_mode := Battle.ControlMode.ASSISTED
 var battle_speed := 1
-var gear_slots := {}
 var tribulation_notice: TribulationNotice
 var place_notice: PlaceNotice
-var forge_return_to_notice := false
-var turnover: Turnover
+var party_return_to_notice := false
 var retry_until := 0.0
 var original_design_size: Vector2i
-var forge: Forge
+var party_page: PartyPage
 var life_meter: Gothic.Meter
-var mana_meter: Gothic.Meter
 var life_value: Label
-var mana_value: Label
-var field: Arena
-var stick: Stick
-var gear_card: Node
-# 战斗时顶上只留 strip（日暮月三波、余敌小点、层主血条），过层和层主登场用 banner 在正中写一行大字，停一会儿就淡掉。
+var field: Stage
+
 var strip: BattleStrip
 var banner: VBoxContainer
 var banner_title: Label
@@ -141,7 +128,6 @@ func _ready() -> void:
 	_load_preferences()
 	run.feedback.connect(sounds.play)
 	silver_rng.randomize()
-	run.material_collected.connect(_stash_material)
 	run.enemy_slain.connect(_on_enemy_slain)
 	_build_view()
 	resized.connect(_adapt_safe_area)
@@ -154,17 +140,11 @@ func _build_view() -> void:
 	_fill(base)
 	add_child(base)
 
-	armory_river.atlas = preload("res://art/piying/v4/river.webp")
-	armory_river.region = Rect2(365, 0, 1307, 941)
 	camp = _image(CAMP)
 	camp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_fill(camp)
 	add_child(camp)
-	armory_stage = _image(preload("res://art/piying/v4/armory-stage.webp"))
-	armory_stage.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	armory_stage.hide()
-	add_child(armory_stage)
-	field = Arena.new()
+	field = Stage.new()
 	field.clip_contents = true
 	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	field.run = run
@@ -204,17 +184,13 @@ func _build_view() -> void:
 	battle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(battle)
 	_build_battle()
-	forge = Forge.new()
-	forge.ui = self
-	forge.profile = profile
-	forge.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	forge.close_requested.connect(_close_forge)
-	forge.hide()
-	page.add_child(forge)
-	stick = Stick.new()
-	stick.hide()
-	add_child(stick)
-	_fill(stick)
+	party_page = PartyPage.new()
+	party_page.profile = profile
+	party_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	party_page.build(self)
+	party_page.close_requested.connect(_close_party)
+	party_page.hide()
+	page.add_child(party_page)
 	_build_overlay()
 
 func _build_selection() -> void:
@@ -226,6 +202,7 @@ func _build_selection() -> void:
 func _build_battle() -> void:
 	battle.add_theme_constant_override("separation", 7)
 	battle_header = GridContainer.new()
+	battle_header.columns = 2
 	battle_header.add_theme_constant_override("h_separation", 10)
 	battle_header.add_theme_constant_override("v_separation", 5)
 	battle.add_child(battle_header)
@@ -233,10 +210,9 @@ func _build_battle() -> void:
 	stage_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	battle_header.add_child(stage_info)
 
-	# 顶栏左边不写字：挂机时是头像和一只材料袋，连战时是日暮月三波。层数、地名在进层那一下用正中大字报。
+	# 顶栏左边：挂机时是头像和灵砂牌，连战时是队伍生命和三波记号。层数、地名在进层那一下用正中大字报。
 	var camp_row := _hbox(8)
 	stage_info.add_child(camp_row)
-	# 头像背后垫镂空皮环。
 	hero_chip = _button("", false, 56)
 	hero_chip.remove_meta(&"brush_fills")
 	for style in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -253,7 +229,7 @@ func _build_battle() -> void:
 	pouch.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	camp_row.add_child(pouch)
 	strip = BattleStrip.new()
-	strip.waves = Combat.WAVE_SIZES.size()
+	strip.waves = Battle.WAVE_SIZES.size()
 	strip.hide()
 	battle.add_child(strip)
 	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -279,17 +255,6 @@ func _build_battle() -> void:
 	switches.add_child(roster_button)
 	switches.add_child(_sound_button())
 
-	var tags := _hud_card(battle, 6)
-	gear_card = tags.get_parent()
-	var slot_row := _hbox(8)
-	slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tags.add_child(slot_row)
-	for slot in Gear.SLOTS:
-		var frame := EquipmentSlot.new(44)
-		frame.pressed.connect(_press_camp_slot.bind(slot))
-		slot_row.add_child(frame)
-		gear_slots[slot] = frame
-
 	var spring := _space(1)
 	spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	battle.add_child(spring)
@@ -312,10 +277,10 @@ func _build_battle() -> void:
 	banner.hide()
 	farm_actions = _hbox(7)
 	battle.add_child(farm_actions)
-	# 底栏三枚图标：行囊、告示牌、出发。调息时出发键上转一圈读条，不报秒数。
-	var forge_button := _icon_button(&"pack", "行装", false, Vector2(56, 56))
-	forge_button.pressed.connect(_open_forge)
-	farm_actions.add_child(forge_button)
+	# 底栏：编队、告示牌、出发。调息时出发键上转一圈读条，不报秒数。
+	var party_button := _icon_button(&"pack", "编队", false, Vector2(56, 56))
+	party_button.pressed.connect(_open_party)
+	farm_actions.add_child(party_button)
 	var notice_button := _icon_button(&"notice", "本层告示", false, Vector2(56, 56))
 	notice_button.pressed.connect(_show_place_notice)
 	farm_actions.add_child(notice_button)
@@ -336,7 +301,7 @@ func _build_battle() -> void:
 	challenge_button.add_child(challenge_sweep)
 	_fill(challenge_sweep)
 	farm_actions.add_child(challenge_button)
-	for tile in [forge_button, notice_button]:
+	for tile in [party_button, notice_button]:
 		var glyph: Control = tile.get_node("Glyph")
 		glyph.offset_left = -18.0
 		glyph.offset_right = 18.0
@@ -345,52 +310,35 @@ func _build_battle() -> void:
 
 	boss_controls = _vbox(5)
 	battle.add_child(boss_controls)
-	manual_movement = _hbox(5)
-	manual_movement.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	boss_controls.add_child(manual_movement)
-	_add_action(manual_movement, &"back", "后退", false, false)
-	_add_action(manual_movement, &"forward", "前进", false, false)
-
-	var hud := _hbox(7)
-	boss_controls.add_child(hud)
 	battle_identity = _hbox(5)
 	stage_info.add_child(battle_identity)
 	stage_info.move_child(battle_identity, 0)
 	battle_identity.gui_input.connect(_hold_vitals)
-	var portrait_row := battle_identity
 	battle_portrait = _image(SideArt.PORTRAIT)
 	battle_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	battle_portrait.custom_minimum_size = Vector2(43, 56)
-	portrait_row.add_child(battle_portrait)
+	battle_identity.add_child(battle_portrait)
 	var vitals := _vbox(2)
 	vitals.custom_minimum_size.x = 64.0
 	vitals.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	portrait_row.add_child(vitals)
+	battle_identity.add_child(vitals)
 	life_value = _label("", 11, INK)
 	life_value.hide()
 	vitals.add_child(life_value)
 	life_meter = _meter(CRIMSON, 23)
 	life_meter.lamps = true
 	vitals.add_child(life_meter)
-	mana_value = _label("", 11, INK)
-	mana_value.hide()
-	vitals.add_child(mana_value)
-	mana_meter = _meter(Color("#79a7a6"), 5)
-	vitals.add_child(mana_meter)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud.add_child(gap)
+	# 四个出手按钮，一个对一个上阵角色：上面大字是动作，下面小字是谁。样子是占位，正式图交给 Codex。
 	skill_row = _hbox(5)
-	hud.add_child(skill_row)
-	_add_action(skill_row, &"attack", "普攻", true, true)
-	_add_action(skill_row, &"skill", "破阵", false, true)
-	_add_action(skill_row, &"tactic", "震慑", false, true)
-	_add_action(skill_row, &"retreat", "后撤", false, true)
+	boss_controls.add_child(skill_row)
+	for action in MEMBER_ACTIONS:
+		_add_member_button(skill_row, action)
 	_update_control_labels()
 
+## 手动：四个都靠玩家按；辅助：火属性有空就自己打，接招牌靠玩家
 func _cycle_control_mode() -> void:
 	_clear_input()
-	control_mode = (int(control_mode) + 1) % Combat.ControlMode.size() as Combat.ControlMode
+	control_mode = Battle.ControlMode.MANUAL if control_mode != Battle.ControlMode.MANUAL else Battle.ControlMode.ASSISTED
 	save_preference("battle", "mode", int(control_mode))
 	_update_control_labels()
 
@@ -401,12 +349,11 @@ func _cycle_battle_speed() -> void:
 
 # 按钮上不写字，名字留给读屏和长按提示。
 func _update_control_labels() -> void:
-	_set_icon(mode_button, [&"manual", &"assist", &"auto"][control_mode])
-	_describe(mode_button, ["手动", "自动普攻", "全自动"][control_mode])
-	_restyle(mode_button, control_mode == Combat.ControlMode.AUTOMATIC)
+	_set_icon(mode_button, &"manual" if control_mode == Battle.ControlMode.MANUAL else &"assist")
+	_describe(mode_button, "手动" if control_mode == Battle.ControlMode.MANUAL else "辅助（火攻自动）")
+	_restyle(mode_button, false)
 	_set_icon(speed_button, StringName("speed%d" % battle_speed))
 	_describe(speed_button, "%d×" % battle_speed)
-	manual_movement.visible = control_mode == Combat.ControlMode.MANUAL
 
 func _hold_vitals(event: InputEvent) -> void:
 	var pressed := false
@@ -417,9 +364,8 @@ func _hold_vitals(event: InputEvent) -> void:
 	else:
 		return
 	life_value.visible = pressed
-	mana_value.visible = pressed
 
-# 正中一行大字，淡入、停一下、淡出。只在过层、层主登场这种时刻用。
+# 正中一行大字，淡入、停一下、淡出。只在过层、层主登场、收服神仙这种时刻用。
 func _announce(title: String, sub := "") -> void:
 	banner.reset_size()
 	banner_title.text = title
@@ -455,7 +401,7 @@ func _build_overlay() -> void:
 	tribulation_notice = preload("res://tribulation_notice.tscn").instantiate()
 	add_child(tribulation_notice)
 	tribulation_notice.configure(self)
-	tribulation_notice.prepare_requested.connect(_open_forge)
+	tribulation_notice.prepare_requested.connect(_open_party)
 	tribulation_notice.challenge_requested.connect(_start_encounter.bind(true, true))
 	tribulation_notice.stay_requested.connect(_close_notice)
 
@@ -465,12 +411,6 @@ func _build_overlay() -> void:
 	place_notice.accept_requested.connect(_accept_edict)
 	place_notice.aid_requested.connect(_aid_place)
 	place_notice.refuse_requested.connect(_refuse_edict)
-
-	turnover = Turnover.new()
-	turnover.ui = self
-	_fill(turnover)
-	add_child(turnover)
-	turnover.hide()
 
 	hero_sheet = HeroSheet.new()
 	add_child(hero_sheet)
@@ -493,66 +433,29 @@ func _physics_process(delta: float) -> void:
 	if state in [&"farm", &"jie_notice", &"place_notice"]:
 		farm_seconds += delta
 	hero_sheet.tick(self, delta)
-	if field.visible:
-		run.advance_enemy_deaths(delta)
 	if state == &"next_layer":
 		next_layer_left = maxf(0.0, next_layer_left - delta)
-		if not run.enemy_fall_in_progress():
-			field.layer_travel = true
-			var previous := run.position
-			run.position.x += delta * Combat.RUN_SPEED
-			run.track_steps(previous)
+		run.step(delta, control_mode)
 		if next_layer_left == 0.0:
 			_challenge()
 		return
 	elif state in [&"farm", &"jie_notice", &"place_notice"]:
 		run.step(delta)
 	elif state == &"boss":
-		if run.result == &"victory":
-			if not run.enemy_fall_in_progress():
-				_finish_challenge(run.result)
-			return
-		var left := _held(&"back") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
-		var right := _held(&"forward") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
-		var up := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
-		var down := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
-		var direction := Vector2(int(right) - int(left), int(down) - int(up))
-		# 摇杆优先：按下就用摇杆的方向，键盘与前后键仍然可用。
-		var steer := stick.value()
-		if steer != Vector2.ZERO:
-			direction = steer
-		var attack := _held(&"attack") or Input.is_physical_key_pressed(KEY_J)
 		for _tick in range(battle_speed):
-			run.step(delta, direction, attack, control_mode)
-			if run.result.is_empty():
-				continue
-			if run.result == &"victory" and not run.continuous:
-				_clear_input()
-			else:
+			run.step(delta, control_mode)
+			if not run.result.is_empty():
 				_finish_challenge(run.result)
-			break
+				break
 	else:
 		return
 	_update_battle()
 
 func _input(event: InputEvent) -> void:
-	if is_instance_valid(settings) or is_instance_valid(weapon_gallery):
+	if is_instance_valid(settings):
 		if event.is_action_pressed("ui_cancel"):
-			if is_instance_valid(settings):
-				_close_settings()
-			else:
-				weapon_gallery.queue_free()
-				weapon_gallery = null
-				_fit_forge()
+			_close_settings()
 			get_viewport().set_input_as_handled()
-		return
-	if forge.detail_cover != null and forge.detail_cover.visible:
-		if event is InputEventKey and event.pressed:
-			if event.keycode == KEY_ESCAPE:
-				forge.close_derivation()
-				get_viewport().set_input_as_handled()
-			elif event.keycode == KEY_TAB:
-				get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
@@ -565,11 +468,7 @@ func _input(event: InputEvent) -> void:
 			match state:
 				&"roster": _show_title()
 				&"selection": _show_roster()
-				&"forge":
-					if forge.inventory and not forge.armory.selected_uid.is_empty():
-						forge.armory.inspect("")
-					else:
-						_close_forge()
+				&"party": _close_party()
 				&"jie_notice": _close_notice()
 				&"place_notice": _close_place_notice()
 				&"boss", &"next_layer":
@@ -580,11 +479,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if state == &"boss":
+			var slot := MEMBER_KEYS.find(key)
+			if slot < 0 and key >= KEY_1 and key <= KEY_4:
+				slot = key - KEY_1
+			if slot >= 0:
+				_press_member(slot)
+				get_viewport().set_input_as_handled()
+				return
 			match key:
-				KEY_J: run.attack()
-				KEY_Q: run.skill()
-				KEY_E: run.tactic()
-				KEY_SPACE: run.retreat()
 				KEY_M: _cycle_control_mode()
 				KEY_V: _cycle_battle_speed()
 	if state != &"boss":
@@ -593,43 +495,29 @@ func _input(event: InputEvent) -> void:
 		_handle_pointer(event.index, event.position, event.pressed and not event.canceled)
 	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
 		_handle_pointer(-1, event.position, event.pressed)
-	elif event is InputEventScreenDrag:
-		stick.drag(event.index, event.position)
-	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
-		stick.drag(-1, event.position)
 
 func _handle_pointer(pointer: int, point: Vector2, pressed: bool) -> void:
 	if not pressed:
-		var moved := stick.release(pointer)
-		if touches.erase(pointer) or moved:
+		if touches.erase(pointer):
 			_update_pressed()
 			get_viewport().set_input_as_handled()
 		return
-	for action in action_buttons:
-		var control: Button = action_buttons[action]
+	for slot in MEMBER_ACTIONS.size():
+		var control: Button = action_buttons[MEMBER_ACTIONS[slot]]
 		if control.disabled or not control.is_visible_in_tree() or not control.get_global_rect().has_point(point):
 			continue
-		touches[pointer] = action
+		touches[pointer] = MEMBER_ACTIONS[slot]
 		_update_pressed()
-		match action:
-			&"attack": run.attack()
-			&"skill": run.skill()
-			&"tactic": run.tactic()
-			&"retreat": run.retreat()
+		_press_member(slot)
 		get_viewport().set_input_as_handled()
 		return
-	_fit_stick()
-	if stick.accepts(point):
-		stick.begin(pointer, point)
-		get_viewport().set_input_as_handled()
 
-# 走位区从战况条下沿延伸到技能牌上方。
-func _fit_stick() -> void:
-	if not is_instance_valid(battle_header) or not is_instance_valid(boss_controls):
+func _press_member(slot: int) -> void:
+	if state != &"boss":
 		return
-	var top := battle_header.get_global_rect().end.y + 6.0
-	var bottom: float = boss_controls.get_global_rect().position.y - 6.0
-	stick.set_zone(Rect2(0.0, top, size.x, maxf(0.0, bottom - top)))
+	var done := run.press(slot)
+	if not done.is_empty():
+		_update_battle()
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
@@ -640,7 +528,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_instance_valid(safe):
 		_adapt_safe_area()
 		# 手机切到后台时整个循环停了，回来按离开的时长补发挂机收益。
-		if state in [&"farm", &"jie_notice", &"place_notice", &"forge"]:
+		if state in [&"farm", &"jie_notice", &"place_notice", &"party"]:
 			_settle_offline()
 
 # 开机、选角、创角三页共用山门背景，其余都收起。
@@ -649,15 +537,13 @@ func _show_camp_page(page: Control) -> void:
 	battle.hide()
 	field.hide()
 	battle_shade.hide()
-	forge.hide()
-	stick.hide()
+	party_page.hide()
 	tribulation_notice.hide()
 	place_notice.hide()
-	turnover.dismiss()
 	hero_sheet.hide()
 	offline_card.hide()
 	banner.hide()
-	_fit_forge()
+	_fit_window()
 	camp.show()
 	for other in [title_page, roster_page, selection]:
 		other.visible = other == page
@@ -685,17 +571,15 @@ func _show_selection() -> void:
 func _use_slot(slot: int) -> void:
 	_leave_character()
 	active_slot = slot
-	profile.save_path = Gear.slot_path(slot, save_base)
+	profile.save_path = Profile.slot_path(slot, save_base)
 	profile.load_profile()
 	farm_seconds = 0.0
 	farm_kills = 0
 	farm_silver = 0
-	farm_materials = 0
 	pending_silver = 0
 	checkpoint_left = CHECKPOINT_INTERVAL
 	announced_layer = 0
 	retry_until = 0.0
-	run.drops.clear()
 
 func _create_in_slot(slot: int) -> void:
 	_use_slot(slot)
@@ -721,12 +605,10 @@ func _begin_new_character() -> void:
 	_enter_farm()
 	_checkpoint()
 
-# 离开当前角色前：场上没捡的材料收进袋，攒着的灵砂入账，记下离开的时刻。
+# 离开当前角色前：攒着的灵砂入账，记下离开的时刻。
 func _leave_character() -> void:
 	if active_slot < 0 or not profile.has_character():
 		return
-	if state in [&"farm", &"jie_notice", &"place_notice", &"forge"] and not run.challenging:
-		run.collect_pending_materials()
 	_checkpoint()
 
 func _checkpoint() -> void:
@@ -736,14 +618,11 @@ func _checkpoint() -> void:
 	if profile.checkpoint(Time.get_unix_time_from_system(), pending_silver, measured):
 		pending_silver = 0
 
-func _drop_multiplier() -> float:
-	return float(profile.bonuses().get("material_drop_multiplier", 1.0)) * float(Combat.MINION.drop)
-
 func _settle_offline() -> void:
 	if active_slot < 0 or not profile.has_character():
 		return
 	var now := Time.get_unix_time_from_system()
-	var report := profile.offline_report(now, _drop_multiplier())
+	var report := profile.offline_report(now)
 	if not profile.claim_offline(report, now):
 		_announce("", profile.storage_error)
 		return
@@ -757,7 +636,7 @@ func _on_enemy_slain(_boss: bool) -> void:
 	if run.challenging or active_slot < 0:
 		return
 	farm_kills += 1
-	var coins := Gear.roll_farm_silver(silver_rng, profile.layer(), profile.silver_multiplier())
+	var coins := Profile.roll_farm_silver(silver_rng, profile.layer())
 	pending_silver += coins
 	farm_silver += coins
 
@@ -773,40 +652,24 @@ func _enter_farm() -> void:
 func _start_encounter(challenge: bool, continuous_route := false) -> void:
 	if not profile.has_character():
 		return
-	if run.encounter_stem == profile.ling() and not run.challenging:
-		run.collect_pending_materials()
 	_clear_input()
 	tribulation_notice.hide()
 	place_notice.hide()
 	battle.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	turnover.dismiss()
-	var person := profile.character()
-	var weapon := profile.item(profile.equipped("weapon"))
-	var element := Gear.WuXing.stem_element(person.day_stem)
-	battle_portrait.texture = SideArt.portrait(Roster.of(person))
+	var leader := profile.leader()
+	battle_portrait.texture = SideArt.portrait(leader)
 	hero_face.texture = battle_portrait.texture
-	hero_face.modulate = Roster.ELEMENT_TINTS[element].lerp(Color.WHITE, 0.67)
-	field.hero_element = element
-	var outfit := profile.loadout()
-	var form: String = weapon.get("weapon_form", "sword")
-	var layer_tribulation := Gear.Realm.jie_ling_of(profile.layer())
+	hero_face.modulate = Roster.ELEMENT_TINTS[Roster.element_of(leader)].lerp(Color.WHITE, 0.67)
+	var layer_tribulation := Profile.Realm.jie_ling_of(profile.layer())
 	var tribulation := layer_tribulation if challenge else ""
-	var ling := profile.ling() if tribulation.is_empty() else tribulation
-	if ling != profile.ling():
-		outfit = profile.loadout({}, true, ling)
-	var bonuses := Gear.Loadout.bonuses(outfit, profile.person_context(), profile.layer())
-	# 五个槽位的五行与阴阳同时决定数值和外观：换一件装备，场上的人就跟着换一身。
-	field.look = Appearance.build(outfit.entries, outfit.patterns, form, Roster.of(person))
-	run.trail_color = field.look.trail
-	run.leaping_cleave = run.Cleave.supports(field.look)
-	run.hit_element = String(field.look.pieces.get("weapon", {}).get("element", ""))
-	if state == &"forge" and not challenge and run.dungeon_layer == profile.layer():
-		run.refresh_equipment(bonuses, form)
+	if state == &"party" and not challenge and run.dungeon_layer == profile.layer() and not run.challenging:
+		# 从编队页回来：挂机接着打，只换人
+		run.set_members(profile.party())
 	else:
-		run.reset(profile.layer(), bonuses, form, challenge, ling, continuous_route)
+		run.reset(profile.layer(), profile.party(), challenge, tribulation, continuous_route)
 		boss_announced = false
 	state = &"boss" if challenge else &"farm"
-	_set_loadout_slots(outfit.entries, person, challenge)
+	_fill_member_buttons()
 	farm_actions.visible = not challenge
 	challenge_caption = ("开始连战 · 第%d层" if layer_tribulation.is_empty() else "准备渡劫 · 第%d层") % profile.layer()
 	challenge_label.text = "开始连战" if layer_tribulation.is_empty() else "准备渡劫"
@@ -818,14 +681,10 @@ func _start_encounter(challenge: bool, continuous_route := false) -> void:
 	roster_button.visible = not challenge
 	strip.visible = challenge
 	strip.single = challenge and not run.continuous
-	_layout_header()
 	# 连战开场报层数和地名；单场冲层一上来就是层主，由层主登场那一下报。
 	if challenge and run.continuous:
 		_announce("第 %d 层" % profile.layer(), String(profile.place().get("name", "")))
 	stop_route_button.visible = challenge and run.continuous
-	# 战场上不摆装备条：看装备、换装备走左下角的「行装」。格子照样建着、照样更新（测试和行装页的读数要用）
-	gear_card.visible = false
-	stick.visible = challenge
 	if not challenge and announced_layer != profile.layer():
 		announced_layer = profile.layer()
 		var place := profile.place()
@@ -835,46 +694,38 @@ func _start_encounter(challenge: bool, continuous_route := false) -> void:
 	selection.hide()
 	title_page.hide()
 	roster_page.hide()
-	forge.hide()
-	_fit_forge()
+	party_page.hide()
+	_fit_window()
 	camp.hide()
 	field.set_camp_view(not challenge)
 	field.show()
 	battle_shade.visible = not run.continuous
 	battle.show()
-	var symbols := {"sword": &"sword", "jian": &"jian"}
-	_set_glyph(&"attack", symbols.get(form, &"sword"))
-	_set_glyph(&"skill", &"slash")
-	_set_glyph(&"tactic", &"sigil")
-	_describe(action_buttons[&"attack"], "普攻 · " + Gear.Rules.NAME_PARTS.weapons[form])
 	_update_battle()
 	field.queue_redraw()
 	if challenge:
 		sounds.play(&"start")
 
-func _set_loadout_slots(entries: Dictionary, person: Dictionary, read_only: bool) -> void:
-	for slot in Gear.SLOTS:
-		var frame: EquipmentSlot = gear_slots[slot]
-		frame.display(slot, entries.get(slot, {}), person, run.weapon_form)
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE if read_only else Control.MOUSE_FILTER_STOP
-		frame.focus_mode = Control.FOCUS_NONE if read_only else Control.FOCUS_ALL
-
-func _press_camp_slot(slot: String) -> void:
-	if state != &"farm":
-		return
-	_open_forge(slot)
+## 四个按钮写上编队里各人的动作和名字；不满四人的空位藏起来
+func _fill_member_buttons() -> void:
+	for slot in MEMBER_ACTIONS.size():
+		var tile: Button = action_buttons[MEMBER_ACTIONS[slot]]
+		tile.visible = slot < run.party.size()
+		if not tile.visible:
+			continue
+		var member: Dictionary = run.party[slot]
+		tile.text = "%s\n%s" % [Roster.ACTION_NAMES[member.action], member.name]
+		tile.add_theme_color_override("font_color", Roster.ELEMENT_GLOW[member.element])
+		_describe(tile, "%s · %s（%d）" % [member.name, Roster.ACTION_NAMES[member.action], slot + 1])
 
 func _update_battle() -> void:
-	if state == &"next_layer":
-		return
-	if state != &"boss":
-		var ling := profile.ling()
-		pouch.show_state(ling, profile.stock(ling), run.hp, run.max_hp, profile.relief_pending())
+	if state != &"boss" and state != &"next_layer":
 		var wait := maxi(profile.challenge_wait(), ceili(retry_until - Time.get_unix_time_from_system()))
+		pouch.show_state(profile.silver() + pending_silver, run.hp, run.max_hp, profile.relief_pending())
 		_describe(challenge_button, ("调息 %d 秒 · " % wait + challenge_caption) if wait > 0 else challenge_caption)
-		challenge_sweep.show_amount(wait, 30.0, false)
+		challenge_sweep.show_amount(wait, Profile.CHALLENGE_COOLDOWN, false)
 		return
-	var enemy: Dictionary = run.enemies[0] if not run.enemies.is_empty() else {}
+	var target := run.telegraph()
 	strip.current = run.wave_index
 	strip.advancing = run.advancing
 	var living := 0
@@ -885,41 +736,32 @@ func _update_battle() -> void:
 		remaining_health += int(foe.hp)
 		if foe.hp > 0:
 			living += 1
-	var boss_up := run.boss_wave() and not enemy.is_empty()
+	var boss_up := run.boss_wave() and not run.enemies.is_empty()
 	strip.boss_ratio = float(remaining_health) / maxf(total_health, 1) if boss_up else -1.0
-	strip.foes_total = 0 if run.boss_wave() else int(Combat.WAVE_SIZES[run.wave_index])
+	strip.foes_total = 0 if run.boss_wave() else int(Battle.WAVE_SIZES[run.wave_index])
 	strip.foes = 0 if run.advancing else living
-	# 层主蓄力时不报字：地上有红圈，后撤键跟着一明一暗。
-	var preparing: bool = not enemy.is_empty() and enemy.windup > 0.0
-	strip.warning = preparing and boss_up
-	strip.boss_name = run.archetype.name if boss_up else ""
-	hint_time = fposmod(hint_time + get_physics_process_delta_time() * 7.0, TAU) if preparing else 0.0
-	action_buttons[&"retreat"].self_modulate = Color.WHITE.lerp(Color("#ff8f7a"), 0.5 + 0.5 * sin(hint_time)) if preparing else Color.WHITE
-	if run.boss_wave() and not boss_announced and not enemy.is_empty() and enemy.spawn > 0.0:
+	strip.warning = not target.is_empty() and boss_up
+	strip.boss_name = run.boss_name() if boss_up else ""
+	hint_time = fposmod(hint_time + get_physics_process_delta_time() * 7.0, TAU) if not target.is_empty() else 0.0
+	if boss_up and not boss_announced and run.enemies[0].spawn > 0.0:
 		boss_announced = true
-		var tribulation := Gear.Realm.jie_ling_of(run.dungeon_layer)
-		if tribulation.is_empty():
-			banner.hide()
-		else:
-			_announce("%s劫" % Gear.WuXing.ELEMENT_NAMES[Gear.WuXing.stem_element(tribulation)], "层主")
-
+		var tribulation := Profile.Realm.jie_ling_of(run.dungeon_layer)
+		if not run.boss_god.is_empty():
+			_announce(run.boss_name(), "守关神仙")
+		elif not tribulation.is_empty():
+			_announce("%s劫" % Profile.WuXing.ELEMENT_NAMES[Profile.WuXing.stem_element(tribulation)], run.boss_name())
 	life_meter.set_amount(run.hp, run.max_hp)
-	mana_meter.set_amount(run.mana, run.max_mana)
 	life_value.text = "生命 %d" % run.hp
-	mana_value.text = "灵力 %d" % int(run.mana)
-	action_buttons[&"attack"].disabled = run.advancing
-	_cooldown(&"skill", run.skill_left, run.mana < run.skill_cost)
-	_cooldown(&"tactic", run.tactic_left, run.mana < run.tactic_cost)
-	_cooldown(&"retreat", run.retreat_left, false)
-
-func _cooldown(action: StringName, left: float, out_of_mana: bool) -> void:
-	var button: Button = action_buttons[action]
-	button.disabled = run.advancing or left > 0.0 or out_of_mana
-	action_glyphs[action].modulate.a = 0.42 if button.disabled else 1.0
-	# 转一圈的时长按本次冷却的峰值记，读条才不会跳。
-	var total := maxf(float(cooldown_totals.get(action, 0.0)), left)
-	cooldown_totals[action] = total
-	cooldown_sweeps[action].show_amount(left, total, out_of_mana)
+	# 亮着的招牌对得上谁，谁的按钮就一明一暗；土随机的也跟着亮（赌一把）
+	for slot in run.party.size():
+		var member: Dictionary = run.party[slot]
+		var action: StringName = MEMBER_ACTIONS[slot]
+		var button: Button = action_buttons[action]
+		button.disabled = run.advancing or member.cool > 0.0 or not run.result.is_empty()
+		cooldown_sweeps[action].show_amount(member.cool, maxf(float(member.cool_total), 0.01), false)
+		var cue: bool = not target.is_empty() and target.answered.is_empty() \
+			and (member.action == target.sign or (member.action == &"random" and target.sign != &"strike"))
+		button.self_modulate = Color.WHITE.lerp(Color("#ffd27a"), 0.5 + 0.5 * sin(hint_time)) if cue else Color.WHITE
 
 func _challenge() -> void:
 	if state not in [&"farm", &"next_layer"]:
@@ -927,37 +769,33 @@ func _challenge() -> void:
 	if state == &"farm" and (profile.challenge_wait() > 0 or Time.get_unix_time_from_system() < retry_until):
 		return
 	# 连战途中不打断：敕令在起点就接过了，中途只在天劫层停下（渡劫告示）。
-	# 要驻留行善就得先停下连战 —— 这正是「继续爬」和「留下来救人」的取舍。
 	if state == &"next_layer":
 		_accept_edict()
 		return
 	# 从挂机主动进层：先看这是什么地方、仙界派你来做什么。
-	turnover.dismiss()
 	_show_place_notice()
 
 # 接敕：天劫层再过一道渡劫告示，其余直接进战斗。
 func _accept_edict() -> void:
 	place_notice.hide()
-	var tribulation := Gear.Realm.jie_ling_of(profile.layer())
+	var tribulation := Profile.Realm.jie_ling_of(profile.layer())
 	if tribulation.is_empty():
 		_start_encounter(true, true)
 		return
-	# 渡劫前先落回挂机，这样告示上的境遇对比和「调整装备」都按本层算。
+	# 渡劫前先落回挂机，告示上的「调整编队」按本层算。
 	if state == &"next_layer":
 		_enter_farm()
-	turnover.dismiss()
 	state = &"jie_notice"
 	battle.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	tribulation_notice.present(profile, tribulation)
 
-# 驻留行善：层数不前进，换回复、材料、下一层的减益豁免。
+# 驻留行善：层数不前进，换灵砂谢礼和下一层的减益豁免。
 func _aid_place() -> void:
 	var place := profile.place()
 	if not profile.aid_layer():
 		_announce("", profile.storage_error)
 		_close_place_notice()
 		return
-	# 重入挂机，让谢礼进的材料和下一层的蒙荫立刻反映到场上；它会顺手收起告示。
 	_enter_farm()
 	_announce(place.name, place.aid)
 
@@ -973,7 +811,6 @@ func _refuse_edict() -> void:
 func _show_place_notice() -> void:
 	if not profile.has_character():
 		return
-	turnover.dismiss()
 	state = &"place_notice"
 	battle.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	place_notice.present(profile)
@@ -992,81 +829,63 @@ func _stop_route() -> void:
 	if run.continuous and state in [&"boss", &"next_layer"]:
 		_enter_farm()
 
-func _stash_material(id: String, quantity: int) -> void:
-	if not profile.collect(id, quantity):
-		_announce("", profile.storage_error)
-		return
-	if not run.challenging:
-		farm_materials += quantity
-	if id == profile.ling():
-		pouch.bump()
-
-func _open_forge(slot: String = "") -> void:
+func _open_party() -> void:
 	if state not in [&"farm", &"jie_notice"]:
 		return
-	var preview_ling := Gear.Realm.jie_ling_of(profile.layer())
-	run.collect_pending_materials()
 	_checkpoint()
-	forge_return_to_notice = state == &"jie_notice"
-	state = &"forge"
+	party_return_to_notice = state == &"jie_notice"
+	state = &"party"
 	_clear_input()
 	tribulation_notice.hide()
-	turnover.dismiss()
 	battle.hide()
 	field.hide()
 	battle_shade.hide()
-	stick.hide()
 	camp.show()
-	forge.show()
-	forge.open(preview_ling, slot)
+	party_page.show()
+	party_page.open()
 
-func _close_forge() -> void:
+func _close_party() -> void:
 	_enter_farm()
-	if forge_return_to_notice:
-		forge_return_to_notice = false
-		# 从渡劫告示进的炉坊，回来还该是渡劫告示 —— 不要再过一遍地点告示。
+	if party_return_to_notice:
+		party_return_to_notice = false
+		# 从渡劫告示进的编队，回来还该是渡劫告示 —— 不要再过一遍地点告示。
 		_accept_edict()
 
 func _finish_challenge(outcome: StringName) -> void:
 	if outcome == &"defeat":
-		retry_until = Time.get_unix_time_from_system() + 30.0
+		retry_until = Time.get_unix_time_from_system() + Profile.CHALLENGE_COOLDOWN
 		profile.start_challenge_cooldown()
 		_enter_farm()
 		return
-	var from_stem := run.encounter_stem
-	var old_entries: Dictionary = {} if run.continuous else profile.loadout({}, true, from_stem).entries
 	var old_layer := profile.layer()
-	var rewards := {profile.ling(): 3}
-	if old_layer % 5 == 0:
-		rewards["relic_core"] = 1
-	if not profile.advance_layer(rewards):
+	var final := old_layer == Battle.FINAL_LAYER
+	var recruited = profile.advance_layer()
+	if recruited == null:
 		_enter_farm()
 		_announce("", profile.storage_error)
 		return
 	retry_until = 0.0
 	sounds.play(&"level")
-	var is_breakthrough := not Gear.Realm.jie_ling_of(old_layer).is_empty()
-	if run.continuous:
+	var is_breakthrough := not Profile.Realm.jie_ling_of(old_layer).is_empty()
+	var news := ["收服%s" % Roster.name_of(recruited), "入队"] if not String(recruited).is_empty() else \
+		(["封神", "天门已开"] if final else (["破境", String(profile.realm().name)] if is_breakthrough else []))
+	# 收服了人就停下连战，让玩家去编队
+	if run.continuous and String(recruited).is_empty() and not final:
 		state = &"next_layer"
 		next_layer_left = 0.65
 		_clear_input()
-		stick.hide()
-		run.motion = &""
-		run.facing = 0.0
-		run.stride = 0.0
-		if is_breakthrough:
-			_announce("破境", String(profile.realm().name))
-		for action in [&"attack", &"skill", &"tactic", &"retreat"]:
+		for action in MEMBER_ACTIONS:
 			action_buttons[action].disabled = true
+		if not news.is_empty():
+			_announce(news[0], news[1])
 		return
-	var new_entries: Dictionary = profile.loadout().entries
 	_enter_farm()
-	turnover.play(from_stem, profile.ling(), old_entries, new_entries, profile.layer(),
-		String(profile.realm().name) if is_breakthrough else "")
+	if not news.is_empty():
+		_announce(news[0], news[1])
 
 func _load_preferences() -> void:
 	battle_speed = clampi(int(preferences.get_value("battle", "speed", 1)), 1, 3)
-	control_mode = clampi(int(preferences.get_value("battle", "mode", Combat.ControlMode.ASSISTED)), 0, 2) as Combat.ControlMode
+	control_mode = clampi(int(preferences.get_value("battle", "mode", Battle.ControlMode.ASSISTED)), 0, 1) as Battle.ControlMode
 	for bus in ["Master", "Music", "SFX"]:
 		sounds.set_volume(bus, float(preferences.get_value("audio", bus, 0.0 if bus == "SFX" else 1.0)))
 
@@ -1082,14 +901,14 @@ func _open_settings() -> void:
 	_clear_input()
 	settings = preload("res://scripts/settings_page.gd").new()
 	settings.ui = self
-	_fit_forge()
+	_fit_window()
 	add_child(settings)
 	_fill(settings)
 
 func _close_settings() -> void:
 	settings.queue_free()
 	settings = null
-	_fit_forge()
+	_fit_window()
 
 func safe_content_rect() -> Rect2:
 	var start := Vector2(safe.get_theme_constant("margin_left"), safe.get_theme_constant("margin_top"))
@@ -1115,22 +934,19 @@ func _adapt_safe_area() -> void:
 	safe.add_theme_constant_override("margin_left", left)
 	safe.add_theme_constant_override("margin_right", right)
 	var wide := size.x >= size.y * 1.17
-	_layout_header()
-	gear_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
 	farm_actions.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_FILL
 	farm_actions.custom_minimum_size.x = minf(320.0, size.x * 0.30) if wide else 0.0
-	skill_row.custom_minimum_size.x = minf(355.0, size.x * 0.33) if wide else minf(size.x * 0.72, 270.0)
+	skill_row.custom_minimum_size.x = minf(480.0, size.x * 0.45) if wide else 0.0
+	party_page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
+	party_page.custom_minimum_size.x = minf(620.0, size.x * 0.65) if wide else 0.0
 	battle_portrait.custom_minimum_size.x = 58.0 if wide else 43.0
 	selection.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
 	selection.custom_minimum_size.x = minf(620.0, size.x * 0.65) if wide else 0.0
-	_fit_forge()
+	_fit_window()
 
-# 顶栏左边只有袋子或三波记号，都很窄，横竖屏都和右边的按钮并排。
-func _layout_header() -> void:
-	battle_header.columns = 2
-
-func _fit_forge() -> void:
-	if forge == null:
+## 按横竖屏换底图和设计尺寸
+func _fit_window() -> void:
+	if party_page == null:
 		return
 	var window := get_window()
 	var wide := window.size.x >= window.size.y * 1.17
@@ -1141,59 +957,35 @@ func _fit_forge() -> void:
 		var visible_size := size / maxf(size.x / source.x, size.y / source.y)
 		title_crop.region = Rect2((source - visible_size) * Vector2(0.94, 0.52), visible_size)
 		camp.texture = title_crop
-	var armory_open := state == &"forge" and forge.inventory
-	armory_stage.visible = armory_open
-	if armory_open:
-		camp.texture = armory_river
-	var design := Vector2i(original_design_size.y, original_design_size.x) if wide and (is_instance_valid(weapon_gallery) or is_instance_valid(settings) or state == &"title" or state == &"forge" or state in [&"roster", &"farm", &"boss", &"place_notice", &"jie_notice", &"next_layer"]) else original_design_size
+	var design := Vector2i(original_design_size.y, original_design_size.x) if wide and (is_instance_valid(settings) or state in [&"title", &"party", &"roster", &"farm", &"boss", &"place_notice", &"jie_notice", &"next_layer"]) else original_design_size
 	if window.content_scale_size != design:
 		window.content_scale_size = design
-	forge.smith_body.vertical = not wide
-	forge.preview.get_parent().custom_minimum_size.x = minf(size.x * 0.38, 370.0) if wide else 0.0
-	forge.size_flags_horizontal = Control.SIZE_FILL
-	forge.custom_minimum_size.x = 0.0
 
 func _held(action: StringName) -> bool:
 	return touches.values().has(action)
 
 func _clear_input() -> void:
 	touches.clear()
-	run.attack_buffer_left = 0.0
-	if stick != null:
-		stick.clear()
 	_update_pressed()
 
 func _update_pressed() -> void:
 	for action in action_buttons:
-		var down := _held(action)
-		action_buttons[action].set_pressed_no_signal(down)
-		# 按住时图标提亮一档，手指盖住按钮也知道自己按着的是哪个。
-		var glyph: Control = action_glyphs[action]
-		glyph.modulate = Color(1.35, 1.28, 1.12) if down else Color.WHITE
-		glyph.scale = Vector2.ONE * (0.92 if down else 1.0)
-		glyph.pivot_offset = glyph.size * 0.5
+		action_buttons[action].set_pressed_no_signal(_held(action))
 
-func _add_action(row: HBoxContainer, action: StringName, title: String, primary: bool, skill_slot: bool) -> void:
-	var tile := _icon_button(action, title, primary, Vector2(44, 70 if skill_slot else 44))
-	if skill_slot:
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var glyph: Gothic.Glyph = tile.get_node("Glyph")
-		# 招式只画图，不写名字；冷却靠转圈的读条，不报秒数。
-		glyph.offset_left = -22
-		glyph.offset_right = 22
-		glyph.offset_top = -22
-		glyph.offset_bottom = 22
-		tile.clip_contents = true
+## 出手按钮（占位）：两行字，上面动作、下面名字；转圈读条是冷却
+func _add_member_button(row: HBoxContainer, action: StringName) -> void:
+	var tile := _button("", false, 64)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.toggle_mode = true
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.clip_text = true
+	tile.add_theme_font_size_override("font_size", 17)
 	row.add_child(tile)
 	action_buttons[action] = tile
-	action_glyphs[action] = tile.get_node("Glyph")
-	if action in [&"skill", &"tactic", &"retreat"]:
-		var sweep := Gothic.Sweep.new()
-		tile.add_child(sweep)
-		_fill(sweep)
-		cooldown_sweeps[action] = sweep
+	var sweep := Gothic.Sweep.new()
+	tile.add_child(sweep)
+	_fill(sweep)
+	cooldown_sweeps[action] = sweep
 
 func portrait_back(button: Button) -> void:
 	var glyph: Gothic.Glyph = button.get_node("Glyph")
