@@ -1,0 +1,172 @@
+{
+ "scale": 0.2554,
+ "far_tint": 0.8,
+ "parts": {
+  "torso": {
+   "file": "torso",
+   "pivot": [
+    109.19,
+    276.93
+   ],
+   "hip": [
+    58.9,
+    276.96
+   ],
+   "far_hip": [
+    159.49,
+    276.89
+   ],
+   "waist": [
+    168.9,
+    10.31
+   ],
+   "z": 1
+  },
+  "chest": {
+   "file": "chest",
+   "pivot": [
+    173.72,
+    325.41
+   ],
+   "neck": [
+    101.43,
+    37.59
+   ],
+   "shoulder": [
+    20.57,
+    119.86
+   ],
+   "far_shoulder": [
+    208.16,
+    123.51
+   ]
+  },
+  "head": {
+   "file": "head",
+   "pivot": [
+    150.94,
+    233.75
+   ],
+   "z": 4
+  },
+  "upper_arm": {
+   "file": "upper_arm_right",
+   "pivot": [
+    102.38,
+    55.28
+   ],
+   "end": [
+    102.38,
+    292.65
+   ]
+  },
+  "forearm": {
+   "file": "forearm_right",
+   "pivot": [
+    135.97,
+    39.17
+   ],
+   "wrist": [
+    135.97,
+    241.97
+   ]
+  },
+  "hand": {
+   "file": "hand_right",
+   "pivot": [
+    108.3,
+    31.3
+   ]
+  },
+  "thigh": {
+   "file": "thigh_right",
+   "pivot": [
+    49.91,
+    40.75
+   ],
+   "end": [
+    49.91,
+    276.7
+   ]
+  },
+  "shin": {
+   "file": "shin_right",
+   "pivot": [
+    88.16,
+    50.68
+   ],
+   "ankle": [
+    88.16,
+    450.79
+   ]
+  },
+  "foot": {
+   "file": "foot_right",
+   "pivot": [
+    27.64,
+    34.73
+   ],
+   "z": -2
+  },
+  "far_upper_arm": {
+   "file": "upper_arm_left",
+   "pivot": [
+    115.38,
+    55.28
+   ],
+   "end": [
+    115.38,
+    292.65
+   ]
+  },
+  "far_forearm": {
+   "file": "forearm_left",
+   "pivot": [
+    142.96,
+    43.83
+   ],
+   "wrist": [
+    142.96,
+    255.85
+   ]
+  },
+  "far_hand": {
+   "file": "hand_left",
+   "pivot": [
+    138.97,
+    45.56
+   ]
+  },
+  "far_thigh": {
+   "file": "thigh_left",
+   "pivot": [
+    166.48,
+    87.1
+   ],
+   "end": [
+    166.48,
+    342.53
+   ]
+  },
+  "far_shin": {
+   "file": "shin_left",
+   "pivot": [
+    173.54,
+    67.13
+   ],
+   "ankle": [
+    173.54,
+    450.69
+   ]
+  },
+  "far_foot": {
+   "file": "foot_left",
+   "pivot": [
+    91.4,
+    43.48
+   ],
+   "z": -5
+  }
+ },
+ "chains": []
+}

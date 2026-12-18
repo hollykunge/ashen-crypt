@@ -1,0 +1,42 @@
+{
+ "armor_torso": [
+  46,
+  46
+ ],
+ "armor_head": [
+  63,
+  96
+ ],
+ "armor_upper_arm_right": [
+  46,
+  46
+ ],
+ "armor_upper_arm_left": [
+  46,
+  46
+ ],
+ "gloves_forearm_right": [
+  15,
+  36
+ ],
+ "gloves_forearm_left": [
+  15,
+  36
+ ],
+ "boots_foot_right": [
+  28,
+  40
+ ],
+ "boots_foot_left": [
+  25,
+  43
+ ],
+ "armor_skirt_front": [
+  35,
+  55
+ ],
+ "armor_skirt_back": [
+  0,
+  26
+ ]
+}

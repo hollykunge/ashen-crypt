@@ -24,7 +24,7 @@ const FAR_SHIFT := Vector2(-6, -4)  # 远侧手脚往后错开一点做纵深；
 const Z := {
 	"hair": -10,
 	"arm_far_up": -9, "arm_far_hand": -8, "arm_far_lo": -7, "foot_far": -7, "leg_far_up": -6, "leg_far_lo": -6, "boot_far": -5,
-	"crotch": -4, "foot_near": -4, "leg_near_up": -3, "leg_near_lo": -3, "boot_near": -2, "skirt_back": -2, "pelvis": -1, "head_behind": -1, "torso": 0, "skirt_front": 1, "collar": 2, "head": 4,
+	"crotch": -4, "foot_near": -4, "leg_near_up": -3, "leg_near_lo": -3, "boot_near": -2, "skirt_back": -2, "pelvis": -1, "head_behind": -1, "torso": 0, "chest": 0, "skirt_front": 1, "collar": 2, "head": 4,
 	"weapon": 5, "arm_near_up": 6, "arm_near_hand": 7, "arm_near_lo": 8, "drape": 9,
 }
 
@@ -237,8 +237,15 @@ func _build() -> void:
 	var hips := _bone("hips", self, Vector2.ZERO)
 	var torso := _bone("torso", hips, Vector2.ZERO)
 	_attach(torso, "torso", "torso")
+	# 胸腔单独一节（rig.json 有 chest）：骨盆是 torso，胸腔挂在它的 waist 上，脖子、两肩都长在胸腔上，
+	# 走路时胯和胸腔可以反着扭一点（腰）
+	var upper := torso
+	if _has("chest"):
+		upper = _bone("chest", torso, _at("torso", "waist"))
+		_attach(upper, "chest", "chest")
+	var up_part := _upper_part()
 	var hip_at := _hip_at()
-	var neck := _bone("neck", torso, _at("torso", "neck"))
+	var neck := _bone("neck", upper, _at(up_part, "neck"))
 	# 立领：一圈里衣的领子，挂在躯干上，压在脖子根和衣服的交界处，脖子不会光秃秃地插在衣服上
 	if _has("collar"):
 		var cl := _bone("collar", torso, (_v(rig.parts.collar.at) - _v(rig.parts.torso.pivot)) * _s("torso"))
@@ -254,8 +261,8 @@ func _build() -> void:
 		# 远侧手臂隔着身体，看到的是内侧；有 far_upper_arm / far_forearm 就用它们，没有就借近侧的图
 		var p_up := "far_upper_arm" if far and _has("far_upper_arm") else "upper_arm"
 		var p_lo := "far_forearm" if far and _has("far_forearm") else "forearm"
-		var shoulder := _at("torso", "far_shoulder") if far and rig.parts.torso.has("far_shoulder") else _at("torso", "shoulder") + off
-		var up := _bone("arm_%s_up" % side, torso, shoulder)
+		var shoulder := _at(up_part, "far_shoulder") if far and rig.parts[up_part].has("far_shoulder") else _at(up_part, "shoulder") + off
+		var up := _bone("arm_%s_up" % side, upper, shoulder)
 		_attach(up, p_up, "arm_%s_up" % side, far)
 		var lo := _bone("arm_%s_lo" % side, up, _at(p_up, "end"))
 		_attach(lo, p_lo, "arm_%s_lo" % side, far)
@@ -311,6 +318,25 @@ func _build() -> void:
 			_attach(b, flap, flap)
 			if rig.parts[flap].has("split"):
 				_split(flap, b, flap + "_lo", flap, false)
+	# 叠在别的骨头上的图（on）：比如腰封压在骨盆上、裙片上面，跟骨盆同一套坐标，只是层级不同
+	for part in rig.parts:
+		if rig.parts[part].has("on") and _bones.has(rig.parts[part].on):
+			_attach(_bones[rig.parts[part].on], part, "torso")
+	# 短裙前片拆成近侧、远侧两片（skirt_near / skirt_far），挂在骨盆的 at 上，各跟自己那条大腿摆，
+	# 腿一前一后迈开时裙子跟着分开，不会被整片扯歪
+	for flap in ["skirt_far", "skirt_near"]:
+		if _has(flap):
+			var fb := _bone(flap, torso, _at_on("torso", flap))
+			_attach(fb, flap, "skirt_front")
+	# 链：飘带、长纱、披帛、蛛足（rig.json 的 chains），一节挂在上一节的 end 上
+	for ch in rig.get("chains", []):
+		var parent: Node2D = _bones[CHAIN_PARENT.get(ch.parent, ch.parent)]
+		var at := _at_on(ch.parent, ch.bones[0])
+		for b in ch.bones:
+			var cb := _bone(b, parent, at)
+			_attach(cb, b, "drape")
+			parent = cb
+			at = _at(b, "end")
 	# 飘带：挂在近侧上臂 at 处，两节，各自往下垂（_apply 里算）
 	if _has("drape_1"):
 		var d1 := _bone("drape_1", _bones.arm_near_up, (_v(rig.parts.drape_1.at) - _v(rig.parts.upper_arm.pivot)) * _s("upper_arm"))
@@ -470,6 +496,31 @@ func _hip_at() -> Vector2:
 	if rig.parts.torso.has("hip"):
 		return _at("torso", "hip")
 	return Vector2.ZERO
+
+
+## 链挂在哪根骨头上：rig.json 里写的是部件名，换成骨头名
+const CHAIN_PARENT := {"upper_arm": "arm_near_up", "far_upper_arm": "arm_far_up", "forearm": "arm_near_lo",
+	"far_forearm": "arm_far_lo"}
+
+
+## 脖子、两肩长在哪件上：有胸腔就是胸腔，否则是躯干
+func _upper_part() -> String:
+	return "chest" if _has("chest") else "torso"
+
+
+## 部件 child 的 at（写在父部件 parent 图里的坐标）相对父骨头的位置
+func _at_on(parent: String, child: String) -> Vector2:
+	return (_v(rig.parts[child].at) - _v(rig.parts[parent].pivot)) * _s(parent)
+
+
+## 骨头相对人物根节点转了多少度（一路加上去；不依赖进没进场景树）
+func _rot_in_rig(node: Node2D) -> float:
+	var r := 0.0
+	var n: Node = node
+	while n != self and n is Node2D:
+		r += n.rotation_degrees
+		n = n.get_parent()
+	return r
 
 
 ## 腿挂在腰带（hips 骨头）上的位置。躯干写了 far_hip 时（躯干连着臀胯一整块），远侧腿挂在 far_hip，
@@ -676,6 +727,7 @@ func _pose_calm(t: float) -> Dictionary:
 	p.torso += breath * 0.8 - sway * 1.2
 	p.neck -= breath * 0.6
 	p.dx += sway * 0.012
+	p["waist"] = sway * 1.5  # 重心挪到哪边，胯往那边送一点，胸腔反着回一点
 	p.hip += breath * 0.003
 	p.arm_near_up += breath * 0.8
 	p.arm_far_up += breath * 1.0
@@ -715,6 +767,8 @@ func _pose_gait(t: float, g: Dictionary) -> Dictionary:
 		# sway：每步躯干跟着胯左右摇（侧面看是前后摇），猫步走起来扭的那一下
 		"torso": g.lean + up * 1.5 + g.get("sway", 0.0) * sin(TAU * 2.0 * (ph - under) + 0.6), "neck": g.lean * (g.head - 0.3),
 		"hip": g.hip + g.bob * up, "dx": 0.0,
+		# waist：有单独胸腔时，每步胯往一边扭、胸腔往另一边，猫步的腰
+		"waist": g.get("waist", 0.0) * sin(TAU * 2.0 * (ph - under) + 0.6),
 		"foot_near_x": fn.x, "foot_near_y": fn.y, "foot_far_x": ff.x, "foot_far_y": ff.y,
 		"foot_near_heel": _gait_heel(ph, g), "foot_far_heel": _gait_heel(ph + 0.5, g),
 		# 手跟对侧的腿一起摆：远侧手跟近侧腿同进同退，往前摆时肘多弯一点（pump）。
@@ -919,6 +973,50 @@ func _update_trail() -> void:
 	_trail.points = pts
 
 
+## 链（rig.json 的 chains）每节用弹簧追一个「在画面里」的角度，再减去父骨头的角度换成自己的转角：
+## 身子、胳膊一动，链慢半拍跟上、晃两下才停，越往末梢越软（springs 每节 [刚度, 阻尼比]）。
+## mode world：图是按画布原样切的，想要的角度是 0（照原画那样垂着）+ 风往后带（drag × 每节系数）+ 微微飘（wave）；
+## mode local：图跟父部件一起转正过（蛛足），想要的角度跟着父骨头走，再加上摆动。
+## 蛛足（spider）出招时一起往上张开（flare 度），收招时放回去。
+func _apply_chains(pose: Dictionary, dt: float) -> void:
+	var drag: float = pose.get("drag", 0.0)
+	var moving := _action in ["walk", "run"]
+	for ch in rig.get("chains", []):
+		var parent: Node2D = _bones[ch.bones[0]].get_parent()
+		var parent_world := _rot_in_rig(parent)
+		var wave: Array = ch.get("wave", [0.0, 2.0, 0.0])
+		var flare := 0.0
+		if ch.get("spider", false) and _action == "attack":
+			flare = float(ch.get("flare", 0.0)) * sin(PI * clampf(_action_t / maxf(attack_end_time(), 0.01), 0.0, 1.0))
+		for i in ch.bones.size():
+			var b: String = ch.bones[i]
+			var base := parent_world if ch.mode == "local" else 0.0
+			var amp: float = wave[0] * (1.0 + i * 0.8) * (1.6 if moving else 1.0)
+			var sway := amp * sin(_time * TAU / float(wave[1]) + float(wave[2]) + i * 0.9) if _action != "stand" else 0.0
+			var d: float = ch.get("drag", [])[i] if i < ch.get("drag", []).size() else 1.0
+			var want: float = base + drag * d + sway + (flare if i == 0 else flare * 0.4)
+			var sp: Array = ch.springs[i] if ch.has("springs") and i < ch.springs.size() else [120.0, 0.5]
+			var world := _spring_to("chain:" + b, want, dt, sp[0], sp[1])
+			_bones[b].rotation_degrees = world - parent_world
+			parent_world = world
+
+
+func _spring_to(key: String, target: float, dt: float, k: float, damp: float) -> float:
+	if _action == "stand" or not _spring.has(key):
+		_spring[key] = [target, 0.0]
+		return target
+	var st: Array = _spring[key]
+	target = st[0] + wrapf(target - st[0], -180.0, 180.0)
+	var c := 2.0 * sqrt(k) * damp
+	dt = minf(dt, 0.1)
+	var n := maxi(1, ceili(dt / 0.004))
+	var h := dt / n
+	for i in n:
+		st[1] += (k * (target - st[0]) - c * st[1]) * h
+		st[0] += st[1] * h
+	return st[0]
+
+
 func _follow(key: String, target: float, dt: float) -> float:
 	if _action == "stand" or (_action == "attack" and (key.begins_with("arm_") or key == "blade")):
 		_spring[key] = [target, 0.0]
@@ -989,7 +1087,15 @@ func _apply(pose: Dictionary, dt: float) -> void:
 	# tilt 是躯干、头的「站姿底子」：躯干往后立、头往后仰几度，纠正图本身的驼背和探颈
 	var torso_tilt: float = rig.parts.torso.get("tilt", 0.0)
 	var head_tilt: float = rig.parts.head.get("tilt", 0.0)
-	_bones.torso.rotation_degrees = pose.torso + torso_tilt
+	if _bones.has("chest"):
+		# 前倾大半在胸腔上，骨盆只跟一部分；waist 是腰扭：胸腔往一边、骨盆往另一边
+		var share: float = rig.get("chest_share", 0.6)
+		var waist: float = pose.get("waist", 0.0)
+		_bones.torso.rotation_degrees = pose.torso * (1.0 - share) - waist * 0.5 + torso_tilt
+		_bones.chest.rotation_degrees = pose.torso * share + waist + float(rig.parts.chest.get("tilt", 0.0))
+	else:
+		_bones.torso.rotation_degrees = pose.torso + torso_tilt
+	var upper_world: float = _bones.torso.rotation_degrees + (_bones.chest.rotation_degrees if _bones.has("chest") else 0.0)
 	# 头往回转抵消一半上身前倾（不是全抵消）：劈砍、跑步时头跟着身子压一点，脖子也不会转得太狠
 	_bones.neck.rotation_degrees = _follow("neck", pose.neck - pose.torso * 0.5, dt) + head_tilt
 	if _bones.has("hair"):
@@ -1003,7 +1109,7 @@ func _apply(pose: Dictionary, dt: float) -> void:
 		if SPRINGS.has(up_key):
 			up = _follow(up_key, up, dt)
 		# 手臂挂在躯干上，先抵消躯干的前倾，让「往前摆」按画面算
-		_bones[up_key].rotation_degrees = -up - pose.torso - torso_tilt
+		_bones[up_key].rotation_degrees = -up - upper_world
 		_bones[lo_key].rotation_degrees = -_follow(lo_key, pose[lo_key], dt)
 	# 腿：胯的位置 + 两只脚的落点 → IK
 	# hip 是髋关节离地的高度（腿长为单位）；腰带（hips 骨头）在髋关节上面 hip_at 那么高
@@ -1081,6 +1187,17 @@ func _apply(pose: Dictionary, dt: float) -> void:
 			else:
 				want = maxf(want, upper - 25.0)
 			_bones[flap + "_lo"].rotation_degrees = _follow(flap + "_lo", want, dt) - upper
+	# 左右两片短裙：各跟自己那条大腿转 follow 那么多（大腿往前抬，裙片被顶起来；往后蹬，裙片被带向后），
+	# 跑起来被风往后带一点。裙片挂在骨盆上，骨盆前倾时大半抵消掉，裙子还是往下垂
+	for i in 2:
+		var flap: String = ["skirt_near", "skirt_far"][i]
+		if not _bones.has(flap):
+			continue
+		var f: float = rig.parts[flap].get("follow", 0.55)
+		var want: float = -thigh_fwd[i] * f + drag * 0.5
+		var torso_rot: float = _bones.torso.rotation_degrees
+		_bones[flap].rotation_degrees = _spring_to(flap, want, dt, 300.0, 0.55) - torso_rot * 0.75
+	_apply_chains(pose, dt)
 	# 飘带：上臂在画面里的角度是 -近侧上臂角，飘带想竖直往下垂、被风往后带，带一点胳膊的摆
 	if _bones.has("drape_1"):
 		var arm_world: float = _bones.torso.rotation_degrees + _bones.arm_near_up.rotation_degrees

@@ -1,6 +1,9 @@
 {
- "labels": ["v3 光身"],
- "outfits": [{}],
+ "labels": ["v3 光身", "火狐"],
+ "outfits": [
+  {},
+  {"armor": "gear/armor/火狐", "gloves": "gear/gloves/火狐", "boots": "gear/boots/火狐"}
+ ],
  "attack": "劈砍",
  "stage": "screen",
  "zoom": 1.5

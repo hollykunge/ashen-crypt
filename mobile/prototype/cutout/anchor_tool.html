@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>画锚点</title>
+<style>
+:root{--bg:#1d2026;--pane:#262a32;--line:#3a404b;--text:#e8e6e1;--dim:#9aa1ad;--gold:#e8b64c;--hand:#ff7a3d;--ok:#62c98a}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:236px minmax(0,1fr) 400px;grid-template-rows:48px minmax(0,1fr) 28px;background:var(--bg);color:var(--text);font:14px/1.5 "Microsoft YaHei",sans-serif;overflow:hidden}
+header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:0 12px;background:var(--pane);border-bottom:1px solid var(--line)}
+header b{font-size:16px;margin-right:6px}
+.sp{flex:1}
+button,select{font:inherit;color:var(--text);background:#333945;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{background:#3d4451}
+button.main{background:var(--gold);color:#241a05;border-color:var(--gold);font-weight:bold}
+button.on{background:#4c5a78;border-color:#7089bd}
+button:disabled{opacity:.45;cursor:default}
+aside{background:var(--pane);overflow-y:auto;padding:10px}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+h3{font-size:13px;color:var(--dim);margin:12px 0 4px;font-weight:normal}
+h3:first-child{margin-top:0}
+.tabs,.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.item{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;cursor:pointer;border:1px solid transparent}
+.item:hover{background:#313641}
+.item.sel{background:#3b4456;border-color:#7089bd}
+.dot{width:10px;height:10px;border-radius:50%;border:2px solid #f2e17a;flex:none}
+.dot.hand{background:var(--hand);border-color:var(--hand)}
+label{display:flex;gap:6px;align-items:center;cursor:pointer}
+input[type=number]{width:70px;font:inherit;background:#1b1e24;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px 5px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--gold)}
+#stage{position:relative;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;outline:none}
+#pv{width:100%;flex:1;min-height:200px;background:#5c6066;border-radius:6px}
+#log{max-height:110px;overflow:auto;margin:0;background:#16181d;border-radius:6px;padding:6px;font:12px/1.4 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap}
+#log:empty{display:none}
+footer{grid-column:1/-1;background:#16181d;color:var(--dim);font-size:12px;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint{color:var(--dim);font-size:12px}
+#state{color:var(--dim)}
+#shotbox{position:fixed;inset:0;background:#000d;display:none;overflow:auto;padding:20px;z-index:5}
+#shotbox img{max-width:100%;display:block;margin:auto}
+</style>
+<header>
+  <b>画锚点</b>
+  <select id="who"></select>
+  <span class="tabs" id="tabs"></span>
+  <span class="sp"></span>
+  <span id="state"></span>
+  <button id="undo" title="Ctrl+Z">撤销</button>
+  <button id="save" title="Ctrl+S">只保存</button>
+  <button id="recut" class="main">保存并重切</button>
+  <button id="shot" title="用游戏引擎把站、备战、走、跑、出招各拍几张">拍游戏动作</button>
+</header>
+<aside id="left">
+  <h3>锚点（她自己的左右）</h3>
+  <div id="list"></div>
+  <div id="panel"></div>
+  <h3>底图（光身）</h3>
+  <div class="tabs" id="views"></div>
+  <div class="row" style="margin-top:6px"><span class="hint">衣服深浅</span><input type="range" id="cloth" min="0" max="100" value="0"></div>
+  <div class="row"><span class="hint">两腿劈开</span><input type="range" id="spread" min="0" max="45" value="0"></div>
+  <div class="row"><span class="hint">其余变淡</span><input type="range" id="dim" min="0" max="100" value="18"></div>
+  <label style="margin-top:4px"><input type="checkbox" id="showbone" checked>画出骨线和切线</label>
+  <h3>远侧的件</h3>
+  <label><input type="checkbox" id="m_arm">远侧上臂用近侧翻过来</label>
+  <label><input type="checkbox" id="m_leg">远侧大腿用近侧翻过来</label>
+</aside>
+<div id="stage"><canvas id="cv" tabindex="0"></canvas></div>
+<aside id="right">
+  <div class="row"><b>弯折预览</b><span class="tabs" id="sets"></span><span class="hint" id="stale"></span></div>
+  <div class="tabs" id="poses"></div>
+  <canvas id="pv"></canvas>
+  <div id="sliders"></div>
+  <pre id="log"></pre>
+</aside>
+<footer>滚轮缩放 · 拖空白处平移 · 拖圆心挪位置 · 拖圆边改半径 · 方向键挪 1 像素（Shift 10）· [ ] 改半径 · S 吸到中线 · R 恢复自动 · F 放大到选中 · 按住 H 藏起标记</footer>
+<div id="shotbox"></div>
+<script>
+const $ = id => document.getElementById(id)
+const cv = $('cv'), cx = cv.getContext('2d'), pv = $('pv'), px = pv.getContext('2d')
+const LABEL = {neck:'颈',waist:'腰',shoulder:'肩',elbow:'肘',wrist:'腕',hip:'髋',knee:'膝',ankle:'踝'}
+const ORDER = ['neck','waist','shoulder','far_shoulder','elbow','far_elbow','wrist','far_wrist','hip','far_hip','knee','far_knee','ankle','far_ankle']
+const nm = k => k.startsWith('far_') ? '左' + LABEL[k.slice(4)] + '·远' : (k=='neck'||k=='waist' ? LABEL[k] : '右' + LABEL[k] + '·近')
+// 每个关节两边是哪两件
+const NEAR = {neck:['head','chest'],waist:['chest','torso'],shoulder:['chest','upper_arm'],elbow:['upper_arm','forearm'],wrist:['forearm','hand'],hip:['torso','thigh'],knee:['thigh','shin'],ankle:['shin','foot']}
+const partsOf = k => { const far = k.startsWith('far_'); return NEAR[far?k.slice(4):k].map(p => far && !['chest','torso','head'].includes(p) ? 'far_'+p : p) }
+const CHAIN = {sash:'青绡', gauze:'长纱', sleeve:'右披帛·近', far_sleeve:'左披帛·远'}
+const CUT = ['waist','hip','far_hip']          // 这几处是一刀直线，可以转角度
+let who, S, imgs = {}, ed, undo = [], sel = null, tab = 'joint', view = 'body', cloth = 0, nudePv = true, V = {x:0,y:0,k:.6}, hideMarks = false, dirty = false, staleCut = false
+
+const clone = o => JSON.parse(JSON.stringify(o))
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], mul=(a,s)=>[a[0]*s,a[1]*s], len=a=>Math.hypot(a[0],a[1]), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]
+const unit=a=>mul(a,1/(len(a)||1)), perp=a=>[-a[1],a[0]], rot=(a,t)=>[Math.cos(t)*a[0]-Math.sin(t)*a[1],Math.sin(t)*a[0]+Math.cos(t)*a[1]]
+const rad=d=>d*Math.PI/180
+
+async function api(path, body){
+  const r = await fetch(path, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})
+  const j = await r.json()
+  if(j && j.error) throw new Error(j.error)
+  return j
+}
+function say(t, bad){ $('state').textContent = t; $('state').style.color = bad ? '#ff8d7a' : '' }
+function loadImg(src){ return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src }) }
+
+// ---------- 数据 ----------
+const anchor = k => ed.anchors[k] || S.auto[k]
+function setAnchor(k, ch){ const a = anchor(k); ed.anchors[k] = Object.assign({c:a.c.slice(), r:a.r}, a.a ? {a:a.a} : {}, ch); touched() }
+function editOut(){ return {anchors:ed.anchors, skirt:ed.skirt, chains:ed.chains, spider_legs:ed.spider_legs, rivet_from:ed.rivet_from, mirror:ed.mirror} }
+function push(){ undo.push(JSON.stringify(ed)); if(undo.length>200) undo.shift() }
+function touched(){ dirty = true; staleCut = true; say('有没保存的改动'); $('stale').textContent = '（改过了，重切后才更新）'; }
+async function open(w){
+  if(dirty && !confirm('有没保存的改动，换角色会丢掉。继续吗？')){ $('who').value = who; return }
+  who = w; say('读 PSD…')
+  S = await api('/api/state?who=' + who)
+  const c = S.cfg
+  ed = {anchors:c.anchors||{}, skirt:c.skirt||null, chains:c.chains||[], spider_legs:c.spider_legs||null, rivet_from:c.rivet_from||null,
+        mirror:{far_upper_arm:!!c.parts.far_upper_arm.mirror_of, far_thigh:!!c.parts.far_thigh.mirror_of}}
+  undo = []; dirty = false; staleCut = false; $('stale').textContent = ''; sel = null; tab = 'joint'; imgs = {}
+  await Promise.all(S.layers.map(async l => { imgs[l.name] = await loadImg('/layer?who='+who+'&name='+encodeURIComponent(l.name)+'&v='+Date.now()) }))
+  say(''); autoSpread(); fit(); ui(); draw(); loadRig()
+}
+async function reauto(){ S.auto = await api('/api/auto', {who, edit:editOut()}); ui(); draw() }
+
+// ---------- 劈腿：只是显示时把两条腿绕髋心转开，存的坐标还是原画上的 ----------
+let spread = 0
+const legSide = k => /^(far_)?(knee|ankle)$/.test(k) ? (k.startsWith('far_') ? 'far_' : '') : null
+const spreadOn = () => tab=='joint' && spread>0
+function legAng(side){ if(!spreadOn()) return 0; const left = anchor('hip').c[0] < anchor('far_hip').c[0]; return rad(spread) * ((side=='') == left ? 1 : -1) }
+const legT = (side,p) => { const h = anchor(side+'hip').c; return add(h, rot(sub(p,h), legAng(side))) }
+const legInv = (side,p) => { const h = anchor(side+'hip').c; return add(h, rot(sub(p,h), -legAng(side))) }
+const disp = (k,p) => { const l = legSide(k); return l===null ? p : legT(l,p) }       // 原画坐标 → 显示
+const undisp = (k,p) => { const l = legSide(k); return l===null ? p : legInv(l,p) }   // 显示 → 原画坐标
+const dc = k => disp(k, anchor(k).c)
+// 这层是哪条腿的哪一段
+function legLayer(name){
+  if(!/大腿|小腿|脚|鞋/.test(name)) return null
+  const c = name.includes('左') ? '左' : name.includes('右') ? '右' : null; if(!c) return null
+  return {side: S.cfg.parts.thigh.layers[0].includes(c) ? '' : 'far_', thigh: name.includes('大腿')}
+}
+function autoSpread(){   // 转到两个膝、两个踝都分开为止
+  for(spread = 8; spread < 40; spread += 1){
+    const left = anchor('hip').c[0] < anchor('far_hip').c[0], a = left?'':'far_', b = left?'far_':''
+    if(['knee','ankle'].every(k => dc(a+k)[0]+anchor(a+k).r+120 < dc(b+k)[0]-anchor(b+k).r)) break
+  }
+  $('spread').value = spread
+}
+// 髋那一刀的两边：below 是归大腿的（连髋心圆），否则是归骨盆的
+function hipClip(side, below){
+  const a = anchor(side+'hip'), n = cutNormal(side+'hip'), t = perp(n), B = 3000, L = add(a.c,mul(t,B)), Q = sub(a.c,mul(t,B)), d = mul(n, below?B:-B)
+  cx.beginPath(); cx.moveTo(...L); cx.lineTo(...Q); cx.lineTo(...add(Q,d)); cx.lineTo(...add(L,d)); cx.closePath()
+  if(below){ const cr = t[0]*n[1]-t[1]*n[0]; cx.moveTo(a.c[0]+a.r,a.c[1]); cx.arc(a.c[0],a.c[1],a.r,0,Math.PI*2, cr>0) }   // 转向跟上面的框一致，两块才会并起来
+  cx.clip()
+}
+function drawLeg(l, im, g){
+  const h = anchor(g.side+'hip').c, put = () => cx.drawImage(im, l.box[0], l.box[1])
+  if(g.thigh){ cx.save(); hipClip(g.side, false); put(); cx.restore() }
+  const al = cx.globalAlpha
+  cx.save(); cx.translate(...h); cx.rotate(legAng(g.side)); cx.translate(-h[0],-h[1])
+  if(g.thigh && g.side && ed.mirror.far_thigh){   // 远侧大腿是近侧翻过来的：画切的时候真会用的那张
+    if(l.name==S.cfg.parts.far_thigh.layers?.[0]){
+      const Kn = anchor('knee').c, un = unit(sub(Kn,anchor('hip').c)), pn = perp(un), Kf = anchor('far_knee').c, uf = unit(sub(Kf,anchor('far_hip').c)), pf = perp(uf)
+      // q → Kf + uf·((q-Kn)·un) - pf·((q-Kn)·pn)
+      const m = [uf[0]*un[0]-pf[0]*pn[0], uf[1]*un[0]-pf[1]*pn[0], uf[0]*un[1]-pf[0]*pn[1], uf[1]*un[1]-pf[1]*pn[1]]
+      cx.transform(m[0],m[1],m[2],m[3], Kf[0]-m[0]*Kn[0]-m[2]*Kn[1], Kf[1]-m[1]*Kn[0]-m[3]*Kn[1])
+      hipClip('', true)
+      for(const nm2 of S.cfg.parts.thigh.layers){ const q = S.layers.find(x=>x.name==nm2); if(q && imgs[nm2]){ cx.globalAlpha = q.group.includes('素体') ? al : al*cloth; cx.drawImage(imgs[nm2], q.box[0], q.box[1]) } }
+    }
+  } else { if(g.thigh) hipClip(g.side, true); put() }
+  cx.restore()
+}
+
+// ---------- 视图 ----------
+function fit(){ const b = cv.getBoundingClientRect(); V.k = Math.min(b.width/S.size[0], b.height/S.size[1])*.96; V.x = (b.width - S.size[0]*V.k)/2; V.y = (b.height - S.size[1]*V.k)/2; V.auto = true }
+const toS = p => [p[0]*V.k+V.x, p[1]*V.k+V.y], toC = p => [(p[0]-V.x)/V.k, (p[1]-V.y)/V.k]
+function zoomTo(c, r){ V.auto = false; const b = cv.getBoundingClientRect(); V.k = Math.min(b.width,b.height)/(r*2); V.x = b.width/2 - c[0]*V.k; V.y = b.height/2 - c[1]*V.k }
+function focusLayers(){
+  if(!sel) return null
+  const P = S.cfg.parts
+  if(sel.t=='a') return new Set(partsOf(sel.k).flatMap(p => P[p].mirror_of && !(P[p].layers) ? [] : P[p].layers||[]))
+  if(sel.arr && sel.layers) return new Set(sel.layers)
+  return null
+}
+function size(c){ const b = c.getBoundingClientRect(), d = devicePixelRatio||1; const w = Math.max(1,Math.round(b.width*d)), h = Math.max(1,Math.round(b.height*d)); if(c.width!=w||c.height!=h){c.width=w;c.height=h}; return [b.width,b.height,d] }
+
+let raf = 0
+function draw(){ if(!raf) raf = requestAnimationFrame(() => { raf = 0; paint() }) }
+function paint(){
+  if(!S) return
+  const [w,h,d] = size(cv)
+  cx.setTransform(d,0,0,d,0,0); cx.fillStyle = '#6a6e75'; cx.fillRect(0,0,w,h)
+  cx.save(); cx.translate(V.x,V.y); cx.scale(V.k,V.k)
+  cx.imageSmoothingEnabled = V.k < 2.5
+  cx.fillStyle = '#7d8188'; cx.fillRect(0,0,S.size[0],S.size[1])
+  const foc = view=='focus' ? focusLayers() : null, dimv = $('dim').value/100
+  for(const l of S.layers){
+    const im = imgs[l.name]; if(!im) continue
+    // 关节页只看光身，衣服按滑杆叠上去；裙子、飘带、蛛足页要看着衣服画线，照常显示
+    const own = l.group.includes('素体'), part = !foc || foc.has(l.name)
+    cx.globalAlpha = (part ? 1 : dimv) * (own ? 1 : tab=='joint' ? cloth : 1)
+    if(cx.globalAlpha <= 0) continue
+    const g = spreadOn() ? legLayer(l.name) : null
+    if(g) drawLeg(l, im, g); else cx.drawImage(im, l.box[0], l.box[1])
+  }
+  cx.globalAlpha = 1
+  cx.restore()
+  if(!hideMarks) marks()
+}
+function line(pts, col, wd, dash){ cx.beginPath(); pts.forEach((p,i)=>{const s=toS(p); i?cx.lineTo(...s):cx.moveTo(...s)}); cx.setLineDash(dash||[]); cx.lineWidth = wd+2; cx.strokeStyle = '#0009'; cx.stroke(); cx.lineWidth = wd; cx.strokeStyle = col; cx.stroke(); cx.setLineDash([]) }
+function dotAt(p, r, col, fill){ const s = toS(p); cx.beginPath(); cx.arc(s[0],s[1],r,0,7); cx.lineWidth = 4; cx.strokeStyle = '#000a'; cx.stroke(); if(fill){cx.fillStyle = col; cx.fill()}; cx.lineWidth = 2; cx.strokeStyle = col; cx.stroke() }
+function text(p, t, col){ const s = toS(p); cx.font = '13px "Microsoft YaHei"'; cx.lineWidth = 3; cx.strokeStyle = '#000c'; cx.strokeText(t, s[0]+9, s[1]-7); cx.fillStyle = col; cx.fillText(t, s[0]+9, s[1]-7) }
+function cutNormal(k){
+  let n
+  if(k=='waist'){ const sh = mul(add(anchor('shoulder').c,anchor('far_shoulder').c),.5), hp = mul(add(anchor('hip').c,anchor('far_hip').c),.5); n = unit(sub(sh,hp)) }
+  else n = unit(sub(anchor(k.replace('hip','knee')).c, anchor(k).c))
+  return rot(n, rad(anchor(k).a||0))
+}
+const cutEnd = k => add(anchor(k).c, mul(perp(cutNormal(k)), anchor(k).r + 34))
+function marks(){
+  if(tab=='joint'){
+    if($('showbone').checked){
+      for(const f of ['','far_']) for(const ch of [['shoulder','elbow','wrist'],['hip','knee','ankle']]) line(ch.map(k=>dc(f+k)), f?'#7fc3ff':'#8affc1', 1.5, [7,5])
+      line([anchor('neck').c, anchor('waist').c, mul(add(anchor('hip').c,anchor('far_hip').c),.5)], '#ffd0f0', 1.5, [7,5])
+      for(const k of CUT){ const a = anchor(k), t = perp(cutNormal(k)); line([sub(a.c,mul(t,a.r+34)), cutEnd(k)], '#ff4fa8', 1.5); if(sel&&sel.t=='a'&&sel.k==k) dotAt(cutEnd(k), 6, '#ff4fa8', true) }
+    }
+    for(const k of ORDER){
+      const a = anchor(k), on = sel && sel.t=='a' && sel.k==k, col = on ? '#ffffff' : ed.anchors[k] ? '#ff7a3d' : '#f2e17a'
+      const c = dc(k)
+      dotAt(c, a.r*V.k, col, false); dotAt(c, on?4:3.5, col, true)
+      const s = toS(c); cx.beginPath(); cx.moveTo(s[0]-9,s[1]); cx.lineTo(s[0]+9,s[1]); cx.moveTo(s[0],s[1]-9); cx.lineTo(s[0],s[1]+9); cx.lineWidth=1; cx.strokeStyle=col; cx.stroke()
+      if(on) dotAt(add(c,[a.r,0]), 5, col, true)
+      text(c, nm(k), col)
+    }
+    if(ed.rivet_from){ const f = ed.rivet_from, on = sel&&sel.t=='rivet'; if(on||V.k>1.2){ dotAt([f[1],f[2]], f[3]*V.k, on?'#fff':'#c99cff', false); text([f[1],f[2]], '铜钉取样', '#c99cff') } }
+  } else for(const g of groups()){
+    const on = sel && sel.arr === g.arr
+    line(g.close ? boxPts(g.arr) : g.arr, g.col, on?3:2)
+    g.arr && handles(g).forEach((p,i) => { const b = g.bones && g.bones.includes(i); dotAt(p, b?8:5, on&&sel.i==i?'#fff':g.col, on&&sel.i==i||b) })
+    text(handles(g)[0], g.name, g.col)
+  }
+}
+// 折线类的东西统一成 {name, arr, bones, ...}
+function groups(){
+  const out = []
+  if(tab=='skirt' && ed.skirt){
+    const ls = [ed.skirt.layer]
+    out.push({name:'腰封下沿', arr:ed.skirt.belt_line, col:'#ff5f5f', layers:ls, grow:true, sort:0})
+    out.push({name:'左右裙片分界', arr:ed.skirt.split_line, col:'#5fd0ff', layers:ls, grow:true, sort:1})
+    ;(ed.skirt.keep_center||[]).forEach(b => out.push({name:'留给腰封的框', arr:b, col:'#c9ff6b', layers:ls, close:true}))
+  }
+  if(tab=='chain') ed.chains.forEach((c,i) => out.push({name:CHAIN[c.name]||c.name, arr:c.points, bones:c.bones, chain:c, col:['#5fd0ff','#ffb35f','#c9ff6b','#ff8be0'][i%4], layers:c.layers, grow:true}))
+  if(tab=='spider' && ed.spider_legs) ed.spider_legs.legs.forEach((l,i) => { out.push({name:'腿'+(i+1), arr:l.points, col:'#c9ff6b', layers:[l.layer], leg:l}); out.push({name:'根'+(i+1), arr:[l.end], col:'#ff5f5f', layers:[l.layer], endOf:l}) })
+  return out
+}
+const boxPts = b => [[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[b[0],b[1]]]
+const handles = g => g.close ? [[g.arr[0],g.arr[1]],[g.arr[2],g.arr[3]]] : g.arr
+
+// ---------- 鼠标键盘 ----------
+function hit(m){
+  let best = null, bd = 12
+  const tryIt = (p, o, r=12) => { const d = len(sub(toS(p),m)); if(d < bd && d < r){bd = d; best = o} }
+  if(tab=='joint'){
+    if(sel && sel.t=='a'){
+      tryIt(add(dc(sel.k),[anchor(sel.k).r,0]), {t:'a',k:sel.k,act:'r'})
+      if(CUT.includes(sel.k) && $('showbone').checked) tryIt(cutEnd(sel.k), {t:'a',k:sel.k,act:'a'})
+    }
+    for(const k of ORDER) tryIt(dc(k), {t:'a',k,act:'c'})
+    if(ed.rivet_from && (V.k>1.2 || sel&&sel.t=='rivet')) tryIt([ed.rivet_from[1],ed.rivet_from[2]], {t:'rivet',act:'c'}, 7)
+    if(!best) for(const k of ORDER){ const a = anchor(k), d = Math.abs(len(sub(toS(dc(k)),m)) - a.r*V.k); if(d < 5 && d < bd){bd = d; best = {t:'a',k,act:'r'}} }
+  } else for(const g of groups()) handles(g).forEach((p,i) => tryIt(p, Object.assign({},g,{t:'p',i})))
+  return best
+}
+let drag = null
+const mouse = e => { const b = cv.getBoundingClientRect(); return [e.clientX-b.left, e.clientY-b.top] }
+const r1 = v => Math.round(v*10)/10
+cv.onpointerdown = e => {
+  if(!S) return
+  cv.focus(); cv.setPointerCapture(e.pointerId)
+  const m = mouse(e), h = e.button==0 ? hit(m) : null
+  if(h){ sel = h; push(); drag = {h, m, last:undo.length, moved:false, off: h.t=='a' && h.act=='c' ? sub(dc(h.k),toC(m)) : h.t=='p' ? sub(handles(h)[h.i],toC(m)) : [0,0]}; ui(); drawPv() }
+  else drag = {pan:true, m, v:{...V}}
+  draw()
+}
+cv.onpointermove = e => {
+  if(!drag || !S) return
+  const m = mouse(e)
+  if(drag.pan){ V.auto = false; V.x = drag.v.x + m[0]-drag.m[0]; V.y = drag.v.y + m[1]-drag.m[1]; if(len(sub(m,drag.m))>3) drag.moved = true; return draw() }
+  if(!drag.moved && len(sub(m,drag.m)) < 2) return
+  drag.moved = true
+  const h = drag.h, p = add(toC(m), drag.off).map(r1)
+  if(h.t=='a'){
+    if(h.act=='c') setAnchor(h.k, {c:undisp(h.k,p).map(r1)})
+    if(h.act=='r') setAnchor(h.k, {r:Math.max(4, r1(len(sub(toC(m), dc(h.k)))))})
+    if(h.act=='a'){ const n0 = rot(perp(cutNormal(h.k)), -rad(anchor(h.k).a||0)), v = sub(toC(m), anchor(h.k).c); let t = (Math.atan2(v[1],v[0]) - Math.atan2(n0[1],n0[0]))*180/Math.PI; t = ((t+540)%360)-180; setAnchor(h.k, {a:r1(Math.max(-60,Math.min(60,t)))}) }
+  } else if(h.t=='rivet'){ ed.rivet_from[1] = p[0]; ed.rivet_from[2] = p[1]; touched() }
+  else movePt(h, p)
+  ui(); draw()
+}
+function movePt(h, p){
+  if(h.close){ if(h.i==0){h.arr[0]=p[0];h.arr[1]=p[1]} else {h.arr[2]=p[0];h.arr[3]=p[1]} }
+  else if(h.endOf) { h.endOf.end = p; h.arr[0] = p }
+  else {
+    h.arr[h.i] = p
+    if(h.sort!==undefined){   // 裙子的线要从左到右（或从上到下）排好，不许越过邻点
+      const s = h.sort, lo = h.arr[h.i-1], hi = h.arr[h.i+1]
+      if(lo) p[s] = Math.max(p[s], lo[s]+1); if(hi) p[s] = Math.min(p[s], hi[s]-1)
+    }
+  }
+  touched()
+}
+cv.onpointerup = cv.onpointercancel = () => {
+  if(!drag) return
+  if(!drag.pan && !drag.moved) undo.pop()
+  if(drag.pan && !drag.moved){ sel = null; ui(); draw(); drawPv() }
+  drag = null
+}
+cv.ondblclick = e => {   // 双击线：加一个点
+  const m = mouse(e), p = toC(m)
+  let best = null, bd = 10
+  for(const g of groups()) if(g.grow) for(let i=0;i+1<g.arr.length;i++){
+    const a = g.arr[i], b = g.arr[i+1], v = sub(b,a), t = Math.max(0,Math.min(1,dot(sub(p,a),v)/dot(v,v))), d = len(sub(toS(add(a,mul(v,t))),m))
+    if(d<bd && t>.05 && t<.95){bd=d; best={g,i}}
+  }
+  if(!best) return
+  push(); best.g.arr.splice(best.i+1,0,p.map(r1))
+  if(best.g.bones) best.g.chain.bones = best.g.bones.map(b => b>best.i ? b+1 : b)
+  sel = Object.assign({}, groups().find(g => g.arr===best.g.arr), {t:'p', i:best.i+1}); touched(); ui(); draw()
+}
+cv.onwheel = e => { e.preventDefault(); V.auto = false; const m = mouse(e), c = toC(m); V.k = Math.max(.15, Math.min(14, V.k*Math.exp(-e.deltaY*.0015))); V.x = m[0]-c[0]*V.k; V.y = m[1]-c[1]*V.k; draw() }
+cv.oncontextmenu = e => e.preventDefault()
+function delPt(){
+  if(!sel || sel.t!='p' || !sel.grow || sel.arr.length<3) return
+  push(); const i = sel.i
+  if(sel.bones){ if(i==0) return undo.pop(); setBone(sel.chain, i, false); sel.chain.bones = sel.chain.bones.map(b => b>i ? b-1 : b) }
+  sel.arr.splice(i,1)
+  if(sel.chain) sel.chain.bones.filter(b => b>0 && b>=sel.arr.length-1).forEach(b => setBone(sel.chain,b,false))
+  sel = null; touched(); ui(); draw()
+}
+function setBone(c, i, on){   // 这个点是不是分节的地方；弹簧参数跟着增减
+  const k = c.bones.indexOf(i)
+  if(on && k<0){ c.bones.push(i); c.bones.sort((a,b)=>a-b); const n = c.bones.indexOf(i); for(const f of ['springs','drag']) if(c[f]) c[f].splice(n,0,clone(c[f][Math.min(n,c[f].length-1)])) }
+  if(!on && k>0){ c.bones.splice(k,1); for(const f of ['springs','drag']) if(c[f]) c[f].splice(k,1) }
+}
+function doUndo(){ if(!undo.length) return; ed = JSON.parse(undo.pop()); sel = sel && sel.t=='a' ? sel : null; touched(); reauto() }
+async function snap(){
+  if(!sel || sel.t!='a') return
+  try{ const r = await api('/api/snap', {who, name:sel.k, at:anchor(sel.k).c, edit:editOut()}); push(); setAnchor(sel.k, r); ui(); draw() }catch(e){ say('吸不上：'+e.message, true) }
+}
+function reset(){ if(sel && sel.t=='a' && ed.anchors[sel.k]){ push(); delete ed.anchors[sel.k]; touched(); ui(); draw() } }
+function nudge(dx,dy){
+  if(!sel) return; push()
+  if(sel.t=='a') setAnchor(sel.k, {c:undisp(sel.k, add(dc(sel.k),[dx,dy])).map(v=>Math.round(v*100)/100)})
+  else if(sel.t=='rivet'){ ed.rivet_from[1]+=dx; ed.rivet_from[2]+=dy; touched() }
+  else movePt(sel, add(handles(sel)[sel.i],[dx,dy]).map(r1))
+  ui(); draw()
+}
+function focusSel(){ if(!sel) return fit(), draw(); if(sel.t=='a') zoomTo(dc(sel.k), anchor(sel.k).r*4+30); else if(sel.t=='rivet') zoomTo([ed.rivet_from[1],ed.rivet_from[2]], 50); else zoomTo(handles(sel)[sel.i], 160); draw() }
+onkeydown = e => {
+  if(['INPUT','SELECT'].includes(e.target.tagName) && e.target.type!='range' && e.target.type!='checkbox') return
+  const n = e.shiftKey ? 10 : 1, k = e.key
+  if(e.ctrlKey && k=='z'){ e.preventDefault(); return doUndo() }
+  if(e.ctrlKey && k=='s'){ e.preventDefault(); return doSave() }
+  if(e.ctrlKey || e.target.type=='range') return
+  if(k=='ArrowLeft') nudge(-n,0); else if(k=='ArrowRight') nudge(n,0); else if(k=='ArrowUp') nudge(0,-n); else if(k=='ArrowDown') nudge(0,n)
+  else if((k=='['||k==']'||k=='{'||k=='}') && sel){ const s = (k=='['||k=='{'?-1:1); push(); if(sel.t=='a') setAnchor(sel.k,{r:Math.max(4,r1(anchor(sel.k).r+s))}); if(sel.t=='rivet'){ed.rivet_from[3]=Math.max(3,ed.rivet_from[3]+s); touched()} ui(); draw() }
+  else if(k=='s'||k=='S') snap(); else if(k=='r'||k=='R') reset(); else if(k=='f'||k=='F') focusSel()
+  else if(k=='h'||k=='H'){ hideMarks = true; draw() } else if(k=='Delete'||k=='Backspace') delPt(); else return
+  e.preventDefault()
+}
+onkeyup = e => { if(e.key=='h'||e.key=='H'){ hideMarks = false; draw() } }
+
+// ---------- 左边面板 ----------
+function btn(t, fn, on){ const b = document.createElement('button'); b.textContent = t; b.onclick = fn; if(on) b.className = 'on'; return b }
+function ui(){
+  const tabs = [['joint','关节'],['skirt','裙子'],['chain','飘带']]; if(ed.spider_legs) tabs.push(['spider','蛛足'])
+  $('tabs').replaceChildren(...tabs.map(([k,t]) => btn(t, () => { tab = k; sel = null; ui(); draw() }, tab==k)))
+  $('views').replaceChildren(...[['body','整个光身'],['focus','只看选中']].map(([k,t]) => btn(t, () => { view = k; ui(); draw() }, view==k)))
+  $('m_arm').checked = ed.mirror.far_upper_arm; $('m_leg').checked = ed.mirror.far_thigh
+  $('undo').disabled = !undo.length
+  const L = $('list')
+  if(tab=='joint'){
+    L.className = 'grid'
+    L.replaceChildren(...ORDER.map(k => { const d = document.createElement('div'); d.className = 'item' + (sel&&sel.t=='a'&&sel.k==k?' sel':''); d.innerHTML = '<span class="dot'+(ed.anchors[k]?' hand':'')+'"></span>'+nm(k); d.onclick = () => { sel = {t:'a',k,act:'c'}; ui(); draw(); drawPv() }; d.ondblclick = focusSel; return d }))
+    const d = document.createElement('div'); d.className = 'item' + (sel&&sel.t=='rivet'?' sel':''); d.innerHTML = '<span class="dot" style="border-color:#c99cff"></span>铜钉取样'; d.onclick = () => { if(!ed.rivet_from){ push(); const e = S.cfg.joints.elbow; ed.rivet_from = [S.cfg.parts.forearm.layers[0], e[0], e[1], 10]; touched() } sel = {t:'rivet',act:'c'}; ui(); focusSel() }; L.append(d)
+  } else { L.className = ''; L.replaceChildren(...groups().map(g => { const d = document.createElement('div'); d.className = 'item' + (sel&&sel.arr===g.arr?' sel':''); d.innerHTML = '<span class="dot" style="border-color:'+g.col+'"></span>'; d.append(g.name); d.onclick = () => { sel = Object.assign({},g,{t:'p',i:0}); ui(); draw() }; return d })) }
+  panel(); sliders()
+}
+function num(v, fn, step){ const i = document.createElement('input'); i.type = 'number'; i.step = step||1; i.value = v; i.onchange = () => { push(); fn(+i.value); ui(); draw() }; return i }
+function row(...els){ const d = document.createElement('div'); d.className = 'row'; d.style.marginTop = '5px'; d.append(...els); return d }
+function hint(t){ const d = document.createElement('div'); d.className = 'hint'; d.style.marginTop = '5px'; d.textContent = t; return d }
+function panel(){
+  const p = $('panel'), out = []
+  const h = document.createElement('h3')
+  if(!sel){ h.textContent = '没选中'; out.push(h, hint(tab=='joint' ? '黄圈是程序算的，橙圈是你画的。点一个圆心就能拖。' : '拖点改线。双击线加点，Delete 删点。')) }
+  else if(sel.t=='a'){
+    const a = anchor(sel.k); h.textContent = nm(sel.k) + (ed.anchors[sel.k] ? '（手画）' : '（自动）'); out.push(h)
+    out.push(row('x', num(a.c[0], v => setAnchor(sel.k,{c:[v,anchor(sel.k).c[1]]})), 'y', num(a.c[1], v => setAnchor(sel.k,{c:[anchor(sel.k).c[0],v]}))))
+    const rr = row('半径', num(a.r, v => setAnchor(sel.k,{r:Math.max(4,v)}), .5)); if(CUT.includes(sel.k)) rr.append('切线转', num(a.a||0, v => setAnchor(sel.k,{a:v}))); out.push(rr)
+    const b = btn('恢复自动', reset); b.disabled = !ed.anchors[sel.k]
+    out.push(row(btn('吸到中线', snap), b, btn('放大', focusSel)))
+    if(sel.k=='far_shoulder' && ed.mirror.far_upper_arm) out.push(hint('远侧上臂是近侧翻过来的：这里只决定它挂在哪，长短粗细跟右肩、右肘走。'))
+    if((sel.k=='far_hip'||sel.k=='far_knee') && ed.mirror.far_thigh) out.push(hint('远侧大腿是近侧翻过来的：长短粗细跟右髋、右膝走；这里的圆心只管它挂在哪、小腿从哪切。'))
+  } else if(sel.t=='rivet'){
+    const f = ed.rivet_from; h.textContent = '铜钉取样'; out.push(h, hint('从原画里摘哪颗钉，盖到每个关节圆心上。圆要正好套住那颗钉。'))
+    const s = document.createElement('select'); s.style.width = '100%'; S.layers.forEach(l => { const o = document.createElement('option'); o.textContent = l.name; s.append(o) }); s.value = f[0]; s.onchange = () => { push(); f[0] = s.value; touched(); ui() }
+    out.push(row(s), row('半径', num(f[3], v => { f[3] = v; touched() })))
+  } else {
+    h.textContent = sel.name; out.push(h, hint(sel.grow ? '双击线加点，Delete 删点。' : '拖点改位置。'))
+    if(sel.chain){ const on = sel.chain.bones.includes(sel.i), b = btn(on ? '这里分节：是' : '这里分节：否', () => { if(sel.i==0||sel.i==sel.arr.length-1) return; push(); setBone(sel.chain, sel.i, !on); touched(); ui(); draw() }, on); b.disabled = sel.i==0||sel.i==sel.arr.length-1; out.push(row(b), hint('大实心点是分节的转轴，小点只是折线拐弯。')) }
+    if(sel.leg) out.push(hint('第一个点是根部宝石，第二个点是外面那一节的转轴。'))
+    if(sel.endOf) out.push(hint('真腿画到哪里为止，再往里是补的乱色。'))
+  }
+  p.replaceChildren(...out)
+}
+$('m_arm').onchange = e => { push(); ed.mirror.far_upper_arm = e.target.checked; touched(); reauto() }
+$('m_leg').onchange = e => { push(); ed.mirror.far_thigh = e.target.checked; touched(); reauto() }
+$('dim').oninput = draw; $('spread').oninput = e => { spread = +e.target.value; draw() }; $('cloth').oninput = e => { cloth = e.target.value/100; draw() }; $('showbone').onchange = draw; $('undo').onclick = doUndo
+$('who').onchange = e => open(e.target.value)
+
+// ---------- 保存、重切 ----------
+function busy(b){ for(const i of ['save','recut','shot','who']) $(i).disabled = b }
+async function doSave(){ busy(true); try{ await api('/api/save',{who,edit:editOut()}); dirty = false; say('已保存') }catch(e){ say(e.message,true) } busy(false) }
+$('save').onclick = doSave
+$('recut').onclick = async () => {
+  busy(true); say('重切中，约 10～20 秒…')
+  try{
+    const sent = JSON.stringify(ed), r = await api('/api/recut',{who,edit:editOut()}); $('log').textContent = r.log
+    if(!r.ok){ say('重切出错，看右下角的日志', true); dirty = false }
+    else { dirty = staleCut = JSON.stringify(ed) != sent; say(dirty ? '切好了；切的时候又有改动' : '切好了'); $('stale').textContent = dirty ? '（改过了，重切后才更新）' : ''; await loadRig() }
+  }catch(e){ say(e.message,true) }
+  busy(false)
+}
+$('shot').onclick = async () => {
+  if(staleCut && !confirm('有改动还没重切，拍到的是上一次切的样子。继续吗？')) return
+  busy(true); say('游戏里拍动作，约半分钟…')
+  try{ const r = await api('/api/shot',{who}); if(!r.ok){ $('log').textContent = r.log; say('没拍成，看日志',true) } else { say('拍好了'); $('shotbox').innerHTML = '<img src="/shot?who='+who+'&v='+Date.now()+'">'; $('shotbox').style.display = 'block' } }catch(e){ say(e.message,true) }
+  busy(false)
+}
+$('shotbox').onclick = () => $('shotbox').style.display = 'none'
+onbeforeunload = e => { if(dirty) e.preventDefault() }
+
+// ---------- 右边：弯折预览（用切好的部件图摆） ----------
+let rig = null, pimg = {}, pose = {}, mode = 'one', t0 = 0
+const JOINTS = {   // 名字: [最小, 最大, 画面上的转向]
+  neck:[-15,15,1], waist:[-10,10,1], shoulder:[-40,170,-1], elbow:[0,150,-1], wrist:[-30,30,-1], hip:[-35,90,-1], knee:[0,140,1], ankle:[-35,35,-1]}
+const base = k => k.replace('far_','')
+async function loadRig(){
+  try{ rig = await api('/rig?who='+who+(nudePv?'&nude=1':'')) }catch(e){ rig = null; return }
+  const v = Date.now(), files = {}
+  await Promise.all(Object.entries(rig.parts).map(async ([k,p]) => { files[k] = await loadImg('/part?who='+who+'&file='+p.file+(nudePv?'&nude=1':'')+'&v='+v) }))
+  pimg = files; drawPv()
+}
+function sliders(){
+  $('sets').replaceChildren(...[[true,'光身'],[false,'穿衣']].map(([k,t]) => btn(t, () => { nudePv = k; ui(); loadRig() }, nudePv==k)))
+  $('poses').replaceChildren(...[['one','看选中的关节'],['stand','全身'],['sweep','来回弯'],['walk','走路']].map(([k,t]) => btn(t, () => { mode = k; t0 = performance.now(); ui(); drawPv() }, mode==k)))
+  const ks = sel && sel.t=='a' ? [sel.k] : ['shoulder','elbow','hip','knee']
+  if(mode=='walk'){ $('sliders').replaceChildren(); return }
+  if($('sliders').dataset.k == ks.join()+mode && $('sliders').children.length) return
+  $('sliders').dataset.k = ks.join()+mode
+  $('sliders').replaceChildren(...ks.map(k => { const [a,b] = JOINTS[base(k)], i = document.createElement('input'), o = document.createElement('span'); i.type = 'range'; i.min = a; i.max = b; i.value = pose[k]||0; o.textContent = (pose[k]||0)+'°'; o.style.width = '42px'; i.oninput = () => { pose[k] = +i.value; o.textContent = i.value+'°'; if(mode=='sweep') mode = 'stand'; drawPv() }; return row(nm(k), i, o) }), row(btn('放直', () => { pose = {}; $('sliders').dataset.k = ''; ui(); drawPv() })))
+}
+let praf = 0
+function drawPv(){ if(!praf) praf = requestAnimationFrame(() => { praf = 0; paintPv() }) }
+function paintPv(){
+  if(!rig) return
+  const t = (performance.now()-t0)/1000, ps = {...pose}
+  if(mode=='sweep'){ const f = (1-Math.cos(t*1.6))/2; for(const k of sel&&sel.t=='a'?[sel.k]:ORDER){ const [a,b] = JOINTS[base(k)]; ps[k] = sel&&sel.t=='a' ? a+(b-a)*f : (b>=90 ? b*.65*f : (a+(b-a)*f)) } }
+  if(mode=='walk'){ const w = t*5; for(const [f,s] of [['',0],['far_',Math.PI]]){ const q = Math.sin(w+s); ps[f+'hip'] = 26*q; ps[f+'knee'] = 8+Math.max(0,Math.cos(w+s))*52; ps[f+'ankle'] = 0; ps[f+'shoulder'] = -24*q; ps[f+'elbow'] = 22+10*Math.max(0,-q) } ps.waist = 4*Math.sin(w) }
+  const A = k => rad((ps[k]||0)*JOINTS[base(k)][2])
+  const P = rig.parts, list = [], B = {}
+  const put = (part, pos, ang, z, far) => { if(P[part]){ list.push({part,pos,ang,z:P[part].z!==undefined?P[part].z:z,far,n:list.length}); B[part] = {pos,ang} } }
+  const at = (part, key) => { const b = B[part]; return add(b.pos, rot(sub(P[part][key],P[part].pivot), b.ang)) }
+  put('torso',[0,0],0,1); if(P.belt) put('belt',[0,0],0,3)
+  put('chest', at('torso','waist'), A('waist'), 0)
+  put('head', at('chest','neck'), A('waist')+A('neck'), 4)
+  for(const f of ['far_','']){
+    const sa = A('waist')+A(f+'shoulder'), ea = sa+A(f+'elbow')
+    put(f+'upper_arm', at('chest',f+'shoulder'), sa, f?-9:6, !!f); put(f+'forearm', at(f+'upper_arm','end'), ea, f?-7:8, !!f); put(f+'hand', at(f+'forearm','wrist'), ea+A(f+'wrist'), f?-8:7, !!f)
+    const ha = A(f+'hip'), ka = ha+A(f+'knee')
+    put(f+'thigh', at('torso',f+'hip'), ha, f?-6:-3, !!f); put(f+'shin', at(f+'thigh','end'), ka, f?-6:-3, !!f); put(f+'foot', at(f+'shin','ankle'), ka+A(f+'ankle'), f?-5:-2, !!f)
+    const sk = f?'skirt_far':'skirt_near'; if(P[sk]) put(sk, add(B.torso.pos, sub(P[sk].at,P.torso.pivot)), ha*.5, 2)
+  }
+  for(const c of rig.chains||[]){ const pb = B[c.parent]; if(!pb) continue; let pos = add(pb.pos, rot(sub(P[c.bones[0]].at,P[c.parent].pivot), pb.ang)); for(const b of c.bones){ const an = c.mode=='local'?pb.ang:0; put(b,pos,an,9); pos = at(b,'end') } }
+  list.sort((a,b)=>a.z-b.z||a.n-b.n)
+  const [w,h,d] = size(pv); px.setTransform(d,0,0,d,0,0); px.fillStyle = '#5c6066'; px.fillRect(0,0,w,h)
+  let k, o
+  if(mode=='one' && sel && sel.t=='a'){ const b = NEAR[base(sel.k)], f = sel.k.startsWith('far_')?'far_':'', child = ['chest','torso','head'].includes(b[1]) ? (b[0]=='head'?'head':'chest') : f+b[1]; const c = (B[child]||B.torso).pos; k = Math.min(w,h)/(anchor(sel.k).r*9); o = [w/2-c[0]*k, h/2-c[1]*k] }
+  else { let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; const pts = ['head','far_foot','foot','hand','far_hand','torso'].filter(p=>B[p]).map(p=>B[p].pos); for(const q of pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}; if(mode=='walk'||mode=='sweep'){ y0=-640; y1=760; x0=-420; x1=420 } x0-=220;x1+=220;y0-=260;y1+=170; k = Math.min(w/(x1-x0),h/(y1-y0)); o = [w/2-(x0+x1)/2*k, h/2-(y0+y1)/2*k] }
+  const tint = rig.far_tint||.8
+  for(const e of list){ const im = pimg[e.part]; if(!im) continue; px.save(); px.translate(o[0]+e.pos[0]*k,o[1]+e.pos[1]*k); px.rotate(e.ang); px.scale(k,k); if(e.far) px.filter = 'brightness('+tint+')'; px.drawImage(im,-P[e.part].pivot[0],-P[e.part].pivot[1]); px.restore() }
+  if(mode=='sweep'||mode=='walk') drawPv()
+}
+new ResizeObserver(() => { if(S && V.auto) fit(); draw(); drawPv() }).observe($('stage'))
+new ResizeObserver(drawPv).observe(pv)
+;(async () => { try{ const l = await api('/api/list'); $('who').replaceChildren(...l.map(n => { const o = document.createElement('option'); o.value = n; o.textContent = {body_qingshe:'碧绡（青蛇）',body_zhizhu:'夜络（蜘蛛）'}[n]||n; return o })); await open(l[0]) }catch(e){ say('打不开：'+e.message,true) } })()
+</script>
+</html>
